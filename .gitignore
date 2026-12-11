@@ -1,0 +1,14 @@
+.DS_Store
+
+# SwiftPM / Xcode
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Package.resolved
+
+# Python
+__pycache__/
+*.pyc
+.venv/

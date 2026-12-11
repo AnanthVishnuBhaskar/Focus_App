@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  reference:
+    name: Reference implementation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The vectors in Tests/ must be exactly what the reference produces.
+      # If they drift, the Swift tests are asserting against stale numbers.
+      - name: Vectors are current
+        run: |
+          python3 tools/reference/generate_vectors.py
+          git diff --exit-code Tests/FocusCoreTests/Vectors.json
+
+  swift:
+    name: FocusCore
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: swift build -v
+
+      - name: Test
+        run: swift test -v
