@@ -21,7 +21,8 @@ jobs:
       - name: Vectors are current
         run: |
           python3 tools/reference/generate_vectors.py
-          git diff --exit-code Tests/FocusCoreTests/Vectors.json
+          python3 tools/reference/generate_place_vectors.py
+          git diff --exit-code Tests/FocusCoreTests/Vectors.json Tests/FocusCoreTests/PlaceVectors.json
 
   swift:
     name: FocusCore

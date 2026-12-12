@@ -19,7 +19,10 @@ let package = Package(
         .testTarget(
             name: "FocusCoreTests",
             dependencies: ["FocusCore"],
-            resources: [.copy("Vectors.json")]
+            resources: [
+                .copy("Vectors.json"),
+                .copy("PlaceVectors.json")
+            ]
         )
     ]
 )
