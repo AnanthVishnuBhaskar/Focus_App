@@ -19,6 +19,7 @@ minutes from home, or that Thursdays reliably fail.
 | `Sources/FocusCore/` | The domain core. Pure Swift, no platform imports. |
 | `Tests/FocusCoreTests/` | Tests asserting against generated vectors. |
 | `tools/reference/` | Python reference implementation and the vector generator. |
+| `design/` | The visual system: tokens, type scale, and the rules behind them. |
 
 `FocusCore` holds the three pieces of logic worth getting right before any UI
 exists:
