@@ -8,10 +8,14 @@ let package = Package(
         .macOS(.v13)
     ],
     products: [
-        .library(name: "FocusCore", targets: ["FocusCore"])
+        .library(name: "FocusCore", targets: ["FocusCore"]),
+        .library(name: "FocusUI", targets: ["FocusUI"]),
+        .executable(name: "FocusDemo", targets: ["FocusDemo"])
     ],
     targets: [
         .target(name: "FocusCore"),
+        .target(name: "FocusUI", dependencies: ["FocusCore"]),
+        .executableTarget(name: "FocusDemo", dependencies: ["FocusCore", "FocusUI"]),
         .testTarget(
             name: "FocusCoreTests",
             dependencies: ["FocusCore"],

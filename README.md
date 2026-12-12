@@ -17,9 +17,28 @@ minutes from home, or that Thursdays reliably fail.
 | Path | What it is |
 | --- | --- |
 | `Sources/FocusCore/` | The domain core. Pure Swift, no platform imports. |
+| `Sources/FocusUI/` | SwiftUI screens and the hour band. |
+| `Sources/FocusDemo/` | A Mac window showing the screens. Scaffolding, not product. |
 | `Tests/FocusCoreTests/` | Tests asserting against generated vectors. |
 | `tools/reference/` | Python reference implementation and the vector generator. |
 | `design/` | The visual system: tokens, type scale, and the rules behind them. |
+
+## Seeing it
+
+On a Mac:
+
+```sh
+swift run FocusDemo
+```
+
+Three phone-sized screens side by side — Today, the window, and the close —
+with a button that runs the hour so the band fills a minute at a time. The
+screens also carry `#Preview`, so Xcode's canvas shows them individually.
+
+There is no iOS app target yet. `FocusUI` is a library, so the screens compile
+and preview without one; adding an app shell in Xcode and importing the package
+is the next step, and the Screen Time work after that needs a physical iPhone —
+`FamilyControls` does not function in the simulator.
 
 `FocusCore` holds the three pieces of logic worth getting right before any UI
 exists:
