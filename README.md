@@ -23,6 +23,34 @@ minutes from home, or that Thursdays reliably fail.
 | `tools/reference/` | Python reference implementation and the vector generator. |
 | `design/` | The visual system: tokens, type scale, and the rules behind them. |
 
+## Testing and analysis
+
+The fastest way to exercise the whole thing, on any machine with Python 3.9+
+and nothing else installed:
+
+```sh
+python3 tools/analyse.py              # a synthetic month, end to end
+python3 tools/analyse.py --holdout    # the phase-0 experiment, simulated
+python3 tools/analyse.py --trace mine.json
+```
+
+It infers places from location fixes, picks home, then replays each evening:
+builds the context twenty minutes before the window, predicts, decides between
+silence and a nudge and a move offer, scores the session, and refits nightly.
+A trace file is `{"fixes": [{"t", "lat", "lon"}, …]}`, with `t` in seconds from
+local midnight on day zero.
+
+`--holdout` withholds the notification on half the evenings the app wanted to
+speak and compares the two groups. On synthetic data the number is meaningless
+— the simulated user does not read notifications — but it is the shape the real
+phase-0 result takes, and the harness to produce it already exists.
+
+The Swift tests are the other half:
+
+```sh
+swift test      # needs full Xcode; the Command Line Tools ship no xctest
+```
+
 ## Seeing it
 
 On a Mac:
