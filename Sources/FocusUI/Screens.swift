@@ -34,11 +34,10 @@ public struct TodayScreen: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(activity)
                         .font(Token.sans(30, .semibold))
-                        .kerning(-0.4)
-                        .foregroundStyle(Token.text)
+                        .foregroundColor(Token.text)
                     Text(window)
                         .font(Token.mono(13))
-                        .foregroundStyle(Token.textMuted)
+                        .foregroundColor(Token.textMuted)
                 }
 
                 VStack(alignment: .leading, spacing: 9) {
@@ -52,11 +51,11 @@ public struct TodayScreen: View {
                         .frame(width: 7, height: 7)
                     Text(status)
                         .font(Token.sans(15))
-                        .foregroundStyle(Token.text)
+                        .foregroundColor(Token.text)
                     Spacer(minLength: 8)
                     Text(countdown)
                         .font(Token.mono(13))
-                        .foregroundStyle(Token.textMuted)
+                        .foregroundColor(Token.textMuted)
                 }
             }
 
@@ -67,7 +66,7 @@ public struct TodayScreen: View {
             Text("Most evenings the app does exactly this and nothing else.")
                 .font(Token.sans(14))
                 .lineSpacing(4)
-                .foregroundStyle(Token.textMuted)
+                .foregroundColor(Token.textMuted)
 
             Spacer(minLength: 0)
         }
@@ -108,11 +107,11 @@ public struct WindowScreen: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(activity)
                     .font(Token.sans(20, .medium))
-                    .foregroundStyle(Token.text)
+                    .foregroundColor(Token.text)
                 Spacer()
                 Text(endsAt)
                     .font(Token.mono(14))
-                    .foregroundStyle(Token.textMuted)
+                    .foregroundColor(Token.textMuted)
             }
 
             Spacer(minLength: 24)
@@ -125,11 +124,10 @@ public struct WindowScreen: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("\(remaining)")
                     .font(Token.mono(54))
-                    .kerning(-2)
-                    .foregroundStyle(Token.text)
+                    .foregroundColor(Token.text)
                 Text("minutes left")
                     .font(Token.sans(16))
-                    .foregroundStyle(Token.textMuted)
+                    .foregroundColor(Token.textMuted)
             }
             .padding(.top, 28)
 
@@ -138,7 +136,7 @@ public struct WindowScreen: View {
             Text("\(shielded) Nothing is being counted or scored.")
                 .font(Token.sans(14))
                 .lineSpacing(5)
-                .foregroundStyle(Token.textMuted)
+                .foregroundColor(Token.textMuted)
         }
         .padding(.horizontal, Token.screenPadding)
         .padding(.top, 44)
@@ -185,11 +183,10 @@ public struct CloseScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("20:00")
                     .font(Token.mono(13))
-                    .foregroundStyle(Token.textMuted)
+                    .foregroundColor(Token.textMuted)
                 Text(headline)
                     .font(Token.sans(30, .semibold))
-                    .kerning(-0.4)
-                    .foregroundStyle(Token.text)
+                    .foregroundColor(Token.text)
             }
 
             VStack(alignment: .leading, spacing: 11) {
@@ -197,10 +194,10 @@ public struct CloseScreen: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(keptMinutes)")
                         .font(Token.mono(28))
-                        .foregroundStyle(Token.accent)
+                        .foregroundColor(Token.accent)
                     Text("of 60 minutes")
                         .font(Token.mono(15))
-                        .foregroundStyle(Token.textDim)
+                        .foregroundColor(Token.textDim)
                 }
             }
 
@@ -212,11 +209,11 @@ public struct CloseScreen: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Did the writing happen?")
                         .font(Token.sans(18, .medium))
-                        .foregroundStyle(Token.text)
+                        .foregroundColor(Token.text)
                     Text("The phone can tell you stayed put. It can't tell whether you wrote.")
                         .font(Token.sans(14))
                         .lineSpacing(4)
-                        .foregroundStyle(Token.textMuted)
+                        .foregroundColor(Token.textMuted)
 
                     HStack(spacing: 10) {
                         ConfirmationButton(title: "It did")
@@ -242,7 +239,7 @@ private struct ConfirmationButton: View {
         Button(action: {}) {
             Text(title)
                 .font(Token.sans(15))
-                .foregroundStyle(Token.text)
+                .foregroundColor(Token.text)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)
                 .overlay(
@@ -264,23 +261,4 @@ public func sampleHeldSession() -> [ContextSample] {
             atDeclaredPlace: !(minute == 30 || minute == 31)
         )
     }
-}
-
-#Preview("Today") {
-    TodayScreen().frame(width: 390, height: 844)
-}
-
-#Preview("Window") {
-    WindowScreen().frame(width: 390, height: 844)
-}
-
-#Preview("Close") {
-    let samples = sampleHeldSession()
-    return CloseScreen(
-        verdict: CompletionRule.classify(
-            samples: samples, shieldBypassed: false, windowMinutes: 60
-        ),
-        samples: samples
-    )
-    .frame(width: 390, height: 844)
 }

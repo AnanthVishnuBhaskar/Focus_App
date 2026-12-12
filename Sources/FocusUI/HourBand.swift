@@ -68,17 +68,6 @@ public struct HourBandAxis: View {
             Text(trailing)
         }
         .font(Token.mono(11))
-        .foregroundStyle(Token.textDim)
+        .foregroundColor(Token.textDim)
     }
-}
-
-#Preview("Bands") {
-    VStack(alignment: .leading, spacing: 28) {
-        HourBand(lit: [], height: 46)
-        HourBand(elapsed: 22, height: 46)
-        HourBand(lit: Set(0..<60).subtracting([30, 31]), height: 78)
-        HourBand(lit: Set(0..<26), height: 18)
-    }
-    .padding(Token.screenPadding)
-    .background(Token.ground)
 }

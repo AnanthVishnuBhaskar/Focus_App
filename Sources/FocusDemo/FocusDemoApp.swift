@@ -14,7 +14,6 @@ struct FocusDemoApp: App {
         WindowGroup("Focus — screens") {
             DemoView()
         }
-        .defaultSize(width: 1300, height: 960)
     }
 }
 
@@ -51,7 +50,7 @@ struct DemoView: View {
                 }
                 Text("minute \(elapsed) of 60 — the band is the completion rule, drawn")
                     .font(Token.mono(12))
-                    .foregroundStyle(.secondary)
+                    .foregroundColor(.secondary)
             }
         }
         .padding(28)
@@ -81,7 +80,7 @@ struct PhoneFrame<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(Token.sans(13, .medium))
-                .foregroundStyle(.secondary)
+                .foregroundColor(.secondary)
             content
                 .frame(width: 390, height: 844)
                 .clipShape(RoundedRectangle(cornerRadius: 28))

@@ -2,35 +2,17 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: ["macos12"]
   pull_request:
+    branches: ["macos12"]
 
+# Build only. This branch has no test target by design — see README-macos12.md.
+# The real CI, with the vector checks and the test run, lives on main.
 jobs:
-  reference:
-    name: Reference implementation
-    runs-on: ubuntu-latest
+  build:
+    name: FocusDemo builds
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      # The vectors in Tests/ must be exactly what the reference produces.
-      # If they drift, the Swift tests are asserting against stale numbers.
-      - name: Vectors are current
-        run: |
-          python3 tools/reference/generate_vectors.py
-          git diff --exit-code Tests/FocusCoreTests/Vectors.json
-
-  swift:
-    name: FocusCore
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
       - name: Build
         run: swift build -v
-
-      - name: Test
-        run: swift test -v
