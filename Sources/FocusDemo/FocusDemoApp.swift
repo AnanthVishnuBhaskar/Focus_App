@@ -3,18 +3,18 @@ import Combine
 import FocusCore
 import FocusUI
 
-/// A desk-side look at the screens, so they can be judged before there is an
+/// A desk-side look at every surface, so they can be judged before there is an
 /// iOS app to put them in. `swift run FocusDemo` on a Mac.
 ///
-/// This is scaffolding, not product: it exists to make the design visible and
-/// should be deleted once the real app target can show the same screens.
+/// Scaffolding, not product: delete it once the real app target can show the
+/// same screens.
 @main
 struct FocusDemoApp: App {
     var body: some Scene {
         WindowGroup("Focus — screens") {
             DemoView()
         }
-        .defaultSize(width: 1300, height: 960)
+        .defaultSize(width: 1340, height: 1020)
     }
 }
 
@@ -26,42 +26,76 @@ struct DemoView: View {
     private let samples = sampleHeldSession()
 
     private var verdict: SessionVerdict {
-        CompletionRule.classify(
-            samples: samples, shieldBypassed: false, windowMinutes: 60
-        )
+        CompletionRule.classify(samples: samples, shieldBypassed: false, windowMinutes: 60)
     }
 
     var body: some View {
-        VStack(spacing: 22) {
-            HStack(spacing: 28) {
-                PhoneFrame("Today") { TodayScreen() }
-                PhoneFrame("The window") { WindowScreen(elapsed: elapsed) }
-                PhoneFrame("Close") {
-                    CloseScreen(verdict: verdict, samples: samples)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                group("In the app") {
+                    PhoneFrame("Today") { TodayScreen() }
+                    PhoneFrame("Declare") { DeclareScreen() }
+                    PhoneFrame("The window") { WindowScreen(elapsed: elapsed) }
+                    PhoneFrame("Close") { CloseScreen(verdict: verdict, samples: samples) }
+                    PhoneFrame("History") {
+                        HistoryScreen(
+                            nights: sampleNights(),
+                            patterns: samplePatterns(),
+                            suggestion: "Thursday at seven hasn't worked since October. Half eight looks better."
+                        )
+                    }
                 }
-            }
 
-            HStack(spacing: 14) {
-                Button(running ? "Pause the hour" : "Run the hour") {
-                    running.toggle()
+                group("Drawn by iOS, not by us") {
+                    PhoneFrame("Nudge") {
+                        NotificationPreview(copy: .nudge(minutesOut: 25, startsAt: "seven"))
+                    }
+                    PhoneFrame("Move offer") {
+                        NotificationPreview(
+                            copy: .moveOffer(
+                                proposed: "20:00",
+                                reason: "You're 40 minutes out, and you usually need a quarter of an hour to settle. Eight works most Wednesdays."
+                            ),
+                            clock: "18:48"
+                        )
+                    }
+                    PhoneFrame("Shield") {
+                        ShieldPreview(
+                            copy: .forApp(named: "Instagram", keptMinutes: elapsed, endsAt: "eight")
+                        )
+                    }
                 }
-                Button("Reset") {
-                    running = false
-                    elapsed = 0
+
+                HStack(spacing: 14) {
+                    Button(running ? "Pause the hour" : "Run the hour") { running.toggle() }
+                    Button("Reset") {
+                        running = false
+                        elapsed = 0
+                    }
+                    Text("minute \(elapsed) of 60 — the band is the completion rule, drawn")
+                        .font(Token.mono(12))
+                        .foregroundStyle(.secondary)
                 }
-                Text("minute \(elapsed) of 60 — the band is the completion rule, drawn")
-                    .font(Token.mono(12))
-                    .foregroundStyle(.secondary)
+                .padding(.bottom, 8)
             }
+            .padding(28)
         }
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onReceive(tick) { _ in
             guard running else { return }
-            if elapsed >= 60 {
-                running = false
-            } else {
-                elapsed += 1
+            if elapsed >= 60 { running = false } else { elapsed += 1 }
+        }
+    }
+
+    private func group<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(Token.sans(15, .medium))
+                .foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 24) {
+                content()
             }
         }
     }
