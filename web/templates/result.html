@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block body %}
+<h1>What the app would have seen</h1>
+
+<div class="stat">
+  <div><span class="k">{{ fixes }}</span><span class="l">location fixes</span></div>
+  <div><span class="k">{{ stays }}</span><span class="l">stays</span></div>
+  <div><span class="k">{{ places|length }}</span><span class="l">places</span></div>
+  {% if evenings %}
+  <div><span class="k">{{ held }}/{{ evenings|length }}</span><span class="l">hours held</span></div>
+  {% endif %}
+</div>
+
+<hr>
+
+<h2>Places</h2>
+{% if places %}
+<table>
+  <tr><th>#</th><th>visits</th><th>fence</th><th>night hours</th><th></th></tr>
+  {% for p in places %}
+  <tr>
+    <td class="num">{{ p.index }}</td>
+    <td class="num">{{ p.visits }}</td>
+    <td class="num">{{ p.geofence_radius_m|round|int }} m</td>
+    <td class="num">{{ (p.night_seconds / 3600)|round(1) }}</td>
+    <td class="num" style="color: var(--accent)">{% if p.index == home %}home{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No place met the floor of three visits. Either the trace is too short, or it
+   is too sparse for stays to form.</p>
+{% endif %}
+
+{% if home is none %}
+<hr>
+<h2>No home found</h2>
+<p>
+  No place had any occupancy between 02:00 and 05:00, so there is nothing to
+  judge an evening against. The app would ask you which place is home rather
+  than guess — a wrong home label poisons every judgement after it.
+</p>
+{% else %}
+
+<hr>
+
+<h2>Evenings, {{ start_hour }}:00–{{ end_hour }}:00</h2>
+<p class="note" style="margin-bottom: 22px">
+  A lit minute is one you were at home for. The decision is what the app would
+  have done twenty minutes before the hour, from what it knew at the time.
+</p>
+
+<table>
+  <tr><th>day</th><th>the hour</th><th>kept</th><th>P(held)</th><th>decision</th><th>outcome</th></tr>
+  {% for e in evenings %}
+  <tr>
+    <td class="num">{{ e.day }}</td>
+    <td class="band-cell">
+      <div class="band">
+        {% for on in e.lit %}<span class="{{ 'lit' if on else '' }}"></span>{% endfor %}
+      </div>
+    </td>
+    <td class="num">{{ e.kept }}</td>
+    <td class="num">{{ '%.2f'|format(e.probability) }}</td>
+    <td class="num" style="color: {{ 'var(--accent)' if e.decision != 'on_track' else 'var(--dim)' }}">
+      {{ 'silent' if e.decision == 'on_track' else ('nudge' if e.decision == 'nudge' else 'move') }}
+    </td>
+    <td class="num">{{ e.outcome }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<hr>
+
+<h2>Reading this honestly</h2>
+<p class="note">
+  The predictions are a model fitted as it went, on your own history only, so
+  the early rows are the shipped prior and nothing else. The decisions are what
+  the app would have done — not what you would have done about them. Nothing
+  here says a nudge changes behaviour; only a holdout can, and that needs real
+  people being nudged.
+</p>
+{% endif %}
+
+<hr>
+<p><a href="/">Try another trace</a></p>
+{% endblock %}

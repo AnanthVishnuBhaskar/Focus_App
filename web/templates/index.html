@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block body %}
+<h1>Does this work on a real life?</h1>
+<p>
+  Feed in a location history and this runs the same inference the app would:
+  finds your places, picks the one that looks like home, then replays every
+  evening against a window you declare — where you were twenty minutes before
+  it started, what the app would have done about it, and how the hour scored.
+</p>
+<p>
+  If it can't find your home, nothing downstream is worth building. That is the
+  question this is here to answer.
+</p>
+
+<hr>
+
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+<form method="post" action="/analyse" enctype="multipart/form-data">
+  <label for="trace">A GPX file, a Google Takeout location history, or this project's own JSON</label>
+  <input id="trace" name="trace" type="file" accept=".gpx,.json" required>
+
+  <label for="start_hour" style="margin-top: 24px">The hour you want to protect (24-hour clock)</label>
+  <input id="start_hour" name="start_hour" type="number" min="0" max="23" step="1" value="19">
+
+  <button type="submit">Analyse</button>
+</form>
+
+<hr>
+
+<h2>What happens to the file</h2>
+<p class="note">
+  It is parsed in memory and dropped. Nothing is written to disk, nothing is
+  logged, and there is no database. Run it locally and the data never leaves
+  your machine at all.
+</p>
+{% endblock %}
