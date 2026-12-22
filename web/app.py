@@ -25,7 +25,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from flask import Flask, render_template, request
+from flask import Flask, jsonify, render_template, request
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "reference")
@@ -36,10 +36,12 @@ from focus_reference import (  # noqa: E402
     ContextSample,
     DecisionBands,
     DecisionContext,
+    SuppressionState,
     classify_session,
     decide,
     fit,
     predict,
+    resolve,
 )
 from place_reference import (  # noqa: E402
     Fix,
@@ -51,6 +53,10 @@ from place_reference import (  # noqa: E402
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
+
+# This is a local tool you edit while it runs, so pick up template changes
+# without a restart. Jinja otherwise compiles once and caches for the process.
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 WINDOW_MINUTES = 60
 DECISION_LEAD_MIN = 20
@@ -268,6 +274,139 @@ def run():
         held=held,
         start_hour=int(start_hour),
         end_hour=int(start_hour) + 1,
+    )
+
+
+# --------------------------------------------------------------------------
+# Prototype
+#
+# The screens from the design, driven by the model rather than by fixed states.
+# Every surface the prototype shows was chosen by the same code the phone app
+# would run, so moving a slider is a test of the policy, not of the mockup.
+# --------------------------------------------------------------------------
+
+DISTANCES = ("at", "near", "far")
+MOTIONS = ("still", "walking", "vehicle", "unknown")
+
+# Which columns of the encoded feature vector each control feeds, so the
+# prototype can tell which of its inputs the current coefficients actually use.
+FEATURE_COLUMNS = {
+    "distance": (1, 2, 3),
+    "motion": (4, 5, 6),
+    "app_minutes_30": (7,),
+    "prev_held": (8,),
+    "minutes_to_start": (9,),
+}
+
+SUPPRESSION_REASONS = (
+    "already_notified_this_session",
+    "window_already_open",
+    "travelling",
+    "public_holiday",
+    "calendar_event_overlaps",
+    "quiet_hours",
+)
+
+
+@app.get("/prototype")
+def prototype():
+    return render_template("prototype.html", window_minutes=WINDOW_MINUTES)
+
+
+@app.post("/api/decide")
+def api_decide():
+    """What the app would do twenty minutes before a window opens."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(error="Send a JSON object."), 400
+
+    distance = body.get("distance", "at")
+    motion = body.get("motion", "still")
+    if distance not in DISTANCES:
+        return jsonify(error=f"distance must be one of {DISTANCES}"), 400
+    if motion not in MOTIONS:
+        return jsonify(error=f"motion must be one of {MOTIONS}"), 400
+
+    try:
+        app_minutes = float(body.get("app_minutes_30", 0.0))
+        minutes_to_start = float(body.get("minutes_to_start", DECISION_LEAD_MIN))
+    except (TypeError, ValueError):
+        return jsonify(error="app_minutes_30 and minutes_to_start must be numbers."), 400
+
+    context = DecisionContext(
+        at_place=distance == "at",
+        distance=distance,
+        motion=motion,
+        app_minutes_30=app_minutes,
+        prev_held=bool(body.get("prev_held", False)),
+        minutes_to_start=minutes_to_start,
+    )
+
+    # No fitted history in the prototype: the hand-set prior is what a new
+    # install actually decides with, which is the case worth looking at.
+    past = [float(p) for p in body.get("past_predictions", []) if isinstance(p, (int, float))]
+    bands = DecisionBands.for_user(past)
+    probability = predict(HAND_SET_PRIOR, context)
+
+    asked = body.get("suppression") or {}
+    state = SuppressionState(**{r: bool(asked.get(r, False)) for r in SUPPRESSION_REASONS})
+
+    # Which inputs can move the answer at all. A fresh install carries the
+    # hand-set prior, which weighs location and nothing else, so saying so is
+    # more honest than offering controls that quietly do nothing.
+    live = {
+        name: any(HAND_SET_PRIOR[c] != 0.0 for c in columns)
+        for name, columns in FEATURE_COLUMNS.items()
+    }
+
+    return jsonify(
+        live_inputs=live,
+        probability=round(probability, 4),
+        decision=resolve(probability, bands, state),
+        before_suppression=decide(probability, bands),
+        suppressed=state.suppresses(),
+        bands={
+            "nudge_floor": round(bands.nudge_floor, 4),
+            "on_track_floor": round(bands.on_track_floor, 4),
+        },
+        quantile_bands=len(past) >= 20,
+    )
+
+
+@app.post("/api/score")
+def api_score():
+    """How an hour scored, from the minute-by-minute record the band draws."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(error="Send a JSON object."), 400
+
+    minutes = body.get("minutes")
+    if not isinstance(minutes, list) or not minutes:
+        return jsonify(error="minutes must be a non-empty list."), 400
+    if len(minutes) > WINDOW_MINUTES:
+        return jsonify(error=f"At most {WINDOW_MINUTES} minutes."), 400
+
+    samples = []
+    for i, minute in enumerate(minutes):
+        if not isinstance(minute, dict):
+            return jsonify(error="Each minute must be an object."), 400
+        samples.append(
+            ContextSample(
+                offset_min=i,
+                at_declared_place=bool(minute.get("at_place", False)),
+                shielded_app_foreground=bool(minute.get("shielded_app", False)),
+                unknown=bool(minute.get("unknown", False)),
+            )
+        )
+
+    outcome, held_fraction = classify_session(
+        samples, bool(body.get("shield_bypassed", False)), WINDOW_MINUTES
+    )
+    return jsonify(
+        outcome=outcome,
+        held_fraction=round(held_fraction, 4),
+        kept=sum(1 for s in samples if s.at_declared_place and not s.unknown),
+        usable=sum(1 for s in samples if not s.unknown),
     )
 
 
