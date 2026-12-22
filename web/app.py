@@ -24,6 +24,7 @@ import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Flask, jsonify, render_template, request
 
@@ -44,6 +45,7 @@ from focus_reference import (  # noqa: E402
     resolve,
 )
 from place_reference import (  # noqa: E402
+    MAX_FIX_GAP_S,
     Fix,
     cluster_places,
     detect_stay_points,
@@ -70,16 +72,15 @@ class ParseError(Exception):
     pass
 
 
-def to_day_seconds(dt: datetime, epoch: datetime) -> float:
-    """Seconds from local midnight on the first day seen.
+def parse(data: bytes, filename: str, timezone_name: str = "UTC") -> list[Fix]:
+    """Read a trace into the model's frame: seconds from local midnight, day one.
 
-    The whole model works in this frame, so a trace carries no timezone and no
-    calendar past this point.
+    Timestamps in a location history are in UTC, whatever clock the person was
+    reading at the time. The hour someone protects is a wall-clock hour, so the
+    trace has to be moved into their zone before anything is measured against
+    it -- otherwise "seven in the evening" in Santa Barbara is scored against
+    three in the morning, and every window reads as missed.
     """
-    return (dt - epoch).total_seconds() + epoch.hour * 3600 + epoch.minute * 60 + epoch.second
-
-
-def parse(data: bytes, filename: str) -> list[Fix]:
     name = filename.lower()
     if name.endswith(".gpx"):
         points = _parse_gpx(data)
@@ -91,10 +92,24 @@ def parse(data: bytes, filename: str) -> list[Fix]:
     if not points:
         raise ParseError("No location points found in that file.")
 
-    points.sort(key=lambda p: p[0])
-    first = points[0][0]
+    try:
+        zone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ParseError(f"Don't know the time zone {timezone_name!r}.") from None
+
+    # Each point arrives as naive UTC. Attach UTC, convert to the person's
+    # zone, then drop the offset again: from here on the numbers are local
+    # wall-clock, and DST is already accounted for per-day rather than by one
+    # fixed offset across the whole history.
+    local = [
+        (dt.replace(tzinfo=timezone.utc).astimezone(zone).replace(tzinfo=None), lat, lon)
+        for dt, lat, lon in points
+    ]
+
+    local.sort(key=lambda p: p[0])
+    first = local[0][0]
     epoch = first.replace(hour=0, minute=0, second=0, microsecond=0)
-    return [Fix(round((dt - epoch).total_seconds(), 3), lat, lon) for dt, lat, lon in points]
+    return [Fix(round((dt - epoch).total_seconds(), 3), lat, lon) for dt, lat, lon in local]
 
 
 def _parse_gpx(data: bytes):
@@ -213,10 +228,18 @@ def analyse(fixes: list[Fix], start_hour: float):
         lit = []
         samples = []
         for minute in range(WINDOW_MINUTES):
-            f = nearest_fix(fixes, start + minute * 60)
-            here = bool(f) and haversine_m(f.lat, f.lon, h.lat, h.lon) <= h.geofence_radius_m
+            at = start + minute * 60
+            f = nearest_fix(fixes, at)
+
+            # A fix older than the gap rule is not evidence about this minute.
+            # Without this a phone that was off all evening reads as having sat
+            # wherever it last was, and a flat battery scores as a failure
+            # instead of as nothing known.
+            stale = f is None or (at - f.t) > MAX_FIX_GAP_S
+            here = not stale and haversine_m(f.lat, f.lon, h.lat, h.lon) <= h.geofence_radius_m
+
             lit.append(here)
-            samples.append(ContextSample(minute, here, False, False))
+            samples.append(ContextSample(minute, here, False, stale))
 
         outcome, _ = classify_session(samples, False, WINDOW_MINUTES)
 
@@ -256,8 +279,10 @@ def run():
     except ValueError:
         start_hour = 19.0
 
+    zone = (request.form.get("timezone") or "UTC").strip() or "UTC"
+
     try:
-        fixes = parse(upload.read(), upload.filename)
+        fixes = parse(upload.read(), upload.filename, zone)
     except ParseError as exc:
         return render_template("index.html", error=str(exc)), 400
 

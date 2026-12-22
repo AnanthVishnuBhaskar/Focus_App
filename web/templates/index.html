@@ -24,8 +24,24 @@
   <label for="start_hour" style="margin-top: 24px">The hour you want to protect (24-hour clock)</label>
   <input id="start_hour" name="start_hour" type="number" min="0" max="23" step="1" value="19">
 
+  <label for="timezone" style="margin-top: 24px">Your time zone</label>
+  <input id="timezone" name="timezone" type="text" value="UTC" spellcheck="false">
+  <p class="note" style="margin-top: 6px">
+    Timestamps in a location history are in UTC. The hour you protect is a
+    wall-clock hour, so the trace has to be read in your zone or every evening
+    is scored against the wrong part of the day.
+  </p>
+
   <button type="submit">Analyse</button>
 </form>
+
+<script>
+  // Fill in the browser's own zone, so the common case needs no thought.
+  try {
+    var here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (here) document.getElementById("timezone").value = here;
+  } catch (e) { /* leave UTC */ }
+</script>
 
 <hr>
 
