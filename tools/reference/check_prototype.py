@@ -126,36 +126,88 @@ check("bad number", client.post("/api/decide", json={"app_minutes_30": "lots"}).
 print("\nScoring, against the reference")
 
 
-def minutes(present):
-    return [{"at_place": p, "shielded_app": False, "unknown": False} for p in present]
+# There is no place to be at any more, so at_place is true for every minute and
+# a kept minute is one spent out of the apps you put away. True in these
+# patterns means "left them alone".
+
+
+def minutes(left_alone):
+    return [
+        {"at_place": True, "shielded_app": not ok, "unknown": False} for ok in left_alone
+    ]
+
+
+def expected(left_alone, bypassed=False, window=60):
+    return classify_session(
+        [ContextSample(i, True, not ok, False) for i, ok in enumerate(left_alone)],
+        bypassed,
+        window,
+    )
 
 
 CASES = {
-    "whole hour at home": [True] * 60,
-    "two minutes away at the half hour": [i not in (30, 31) for i in range(60)],
-    "never arrived": [False] * 60,
-    "left at forty": [i < 40 for i in range(60)],
-    "left at twenty": [i < 20 for i in range(60)],
+    "left them alone all hour": [True] * 60,
+    "two minutes of slipping": [i not in (30, 31) for i in range(60)],
+    "in them the whole hour": [False] * 60,
+    "reached for one at forty": [i < 40 for i in range(60)],
+    "reached for one at twenty": [i < 20 for i in range(60)],
 }
 
 for label, present in CASES.items():
     response = client.post("/api/score", json={"minutes": minutes(present), "shield_bypassed": False})
     check(f"{label} status", response.status_code, 200)
     got = response.get_json()
-    want_outcome, want_fraction = classify_session(
-        [ContextSample(i, p, False, False) for i, p in enumerate(present)], False, 60
-    )
+    want_outcome, want_fraction = expected(present)
     check(f"{label} outcome", got["outcome"], want_outcome)
     check(f"{label} fraction", got["held_fraction"], round(want_fraction, 4))
     print(f"        {got['kept']}/60 -> {got['outcome']}")
 
+print("\nPushing past the shield ends it however much was kept")
+perfect = [True] * 60
+pushed = client.post(
+    "/api/score", json={"minutes": minutes(perfect), "shield_bypassed": True}
+).get_json()
+want_outcome, _ = expected(perfect, bypassed=True)
+check("a clean hour, bypassed", pushed["outcome"], want_outcome)
+check("still counts what was kept", pushed["kept"], 60)
+
+print("\nMissed is unreachable without a place to be")
+check("nothing scores missed", {outcome for outcome in (
+    client.post("/api/score", json={"minutes": minutes(p)}).get_json()["outcome"]
+    for p in CASES.values()
+)} & {"missed"}, set())
+
 print("\nA flat battery is not a failure")
 half_dark = [
-    {"at_place": i < 30, "shielded_app": False, "unknown": i >= 30} for i in range(60)
+    {"at_place": True, "shielded_app": False, "unknown": i >= 30} for i in range(60)
 ]
 dark = client.post("/api/score", json={"minutes": half_dark}).get_json()
 check("held on the usable half", dark["outcome"], "held")
 check("unknown minutes excluded", dark["usable"], 30)
+
+print("\nSessions are not all an hour")
+
+for length, reached in ((45, 0), (90, 10), (30, 12), (150, 20)):
+    present = [i >= reached for i in range(length)]
+    response = client.post(
+        "/api/score",
+        json={"minutes": minutes(present), "window_minutes": length},
+    )
+    check(f"{length}-minute session status", response.status_code, 200)
+    got = response.get_json()
+    want_outcome, want_fraction = expected(present, window=length)
+    check(f"{length}-minute outcome", got["outcome"], want_outcome)
+    check(f"{length}-minute fraction", got["held_fraction"], round(want_fraction, 4))
+    print(f"        {got['kept']}/{length} -> {got['outcome']}")
+
+check("zero length", client.post("/api/score", json={"minutes": minutes([True]), "window_minutes": 0}).status_code, 400)
+check("longer than four hours", client.post("/api/score", json={"minutes": minutes([True]), "window_minutes": 241}).status_code, 400)
+check(
+    "more minutes than the window",
+    client.post("/api/score", json={"minutes": minutes([True] * 50), "window_minutes": 45}).status_code,
+    400,
+)
+check("window_minutes not a number", client.post("/api/score", json={"minutes": minutes([True]), "window_minutes": "an hour"}).status_code, 400)
 
 print("\nBad input")
 check("no minutes", client.post("/api/score", json={"minutes": []}).status_code, 400)

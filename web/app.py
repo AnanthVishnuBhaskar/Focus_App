@@ -60,7 +60,8 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
 # without a restart. Jinja otherwise compiles once and caches for the process.
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 
-WINDOW_MINUTES = 60
+WINDOW_MINUTES = 60          # the default a session gets if it names no length
+MAX_WINDOW_MINUTES = 240     # a session longer than four hours is not a session
 DECISION_LEAD_MIN = 20
 
 
@@ -405,11 +406,20 @@ def api_score():
     if not isinstance(body, dict):
         return jsonify(error="Send a JSON object."), 400
 
+    # A session is as long as it is: yoga at forty-five minutes and a gym hour
+    # and a half are both normal, so the window length comes with the request.
+    try:
+        window = int(body.get("window_minutes", WINDOW_MINUTES))
+    except (TypeError, ValueError):
+        return jsonify(error="window_minutes must be a whole number."), 400
+    if not 1 <= window <= MAX_WINDOW_MINUTES:
+        return jsonify(error=f"window_minutes must be 1 to {MAX_WINDOW_MINUTES}."), 400
+
     minutes = body.get("minutes")
     if not isinstance(minutes, list) or not minutes:
         return jsonify(error="minutes must be a non-empty list."), 400
-    if len(minutes) > WINDOW_MINUTES:
-        return jsonify(error=f"At most {WINDOW_MINUTES} minutes."), 400
+    if len(minutes) > window:
+        return jsonify(error=f"At most {window} minutes for this window."), 400
 
     samples = []
     for i, minute in enumerate(minutes):
@@ -425,7 +435,7 @@ def api_score():
         )
 
     outcome, held_fraction = classify_session(
-        samples, bool(body.get("shield_bypassed", False)), WINDOW_MINUTES
+        samples, bool(body.get("shield_bypassed", False)), window
     )
     return jsonify(
         outcome=outcome,

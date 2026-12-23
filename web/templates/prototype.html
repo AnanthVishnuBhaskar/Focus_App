@@ -345,6 +345,45 @@
 
   .mono { font-family: var(--mono); }
 
+  /* A day's intentions, stacked. The row is the whole hit target: tapping one
+     opens it, the same way tapping a calendar entry does. */
+  .slot {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 11px 10px;
+    margin: 0 -10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    height: auto;
+    width: calc(100% + 20px);
+  }
+
+  .slot[aria-pressed="true"] { background: var(--surface); }
+
+  .slot .top { display: flex; align-items: baseline; gap: 11px; width: 100%; }
+
+  .slot .when {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    width: 42px;
+    flex-shrink: 0;
+  }
+
+  .slot .what { font-size: 16px; color: var(--text); flex-grow: 1; }
+  .slot .away { font-size: 12px; color: var(--text-dim); }
+  .slot .sub {
+    margin-left: 53px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
   .night { display: flex; align-items: center; gap: 12px; }
 
   .night .date {
@@ -524,46 +563,22 @@
     <div class="phone">
 
       <!-- ------------------------- Today ------------------------- -->
-      <section class="screen" data-screen="main" data-active style="gap: 26px">
-        <div style="display: flex; flex-direction: column; gap: 18px">
-          <div style="display: flex; flex-direction: column; gap: 3px">
-            <h1>Writing</h1>
-            <p class="mono" style="margin: 0; font-size: 13px; color: var(--text-muted)">19:00–20:00 · 3 apps away</p>
-          </div>
-
-          <div style="display: flex; flex-direction: column; gap: 9px">
-            <div class="band" id="main-band" style="height: 46px; gap: 1.5px"></div>
-            <div class="band-scale"><span>19:00</span><span>20:00</span></div>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 10px; padding-top: 2px">
-            <span id="main-dot" style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0"></span>
-            <span id="main-status" style="font-size: 15px; flex-grow: 1">Starts at seven. You'll hear at half six.</span>
-            <span class="mono" id="main-countdown" style="font-size: 13px; color: var(--text-muted)">1:05</span>
-          </div>
+      <section class="screen" data-screen="main" data-active style="gap: 22px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h1>Tuesday</h1>
+          <span id="day-count" style="font-size: 14px; color: var(--text-muted)"></span>
         </div>
+
+        <div id="day-list" style="display: flex; flex-direction: column; gap: 4px"></div>
 
         <div class="rule"></div>
 
-        <div style="display: flex; flex-direction: column; gap: 14px">
-          <h2>Recent nights</h2>
-          <div id="main-nights" style="display: flex; flex-direction: column; gap: 12px"></div>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <h2>Yesterday</h2>
+          <div id="main-nights" style="display: flex; flex-direction: column; gap: 10px"></div>
         </div>
 
-        <div class="rule"></div>
-
-        <div style="display: flex; flex-direction: column; gap: 13px; flex-grow: 1">
-          <div style="display: flex; align-items: baseline; gap: 14px">
-            <span class="mono" style="font-size: 13px; color: var(--text-dim); width: 26px; flex-shrink: 0">Thu</span>
-            <span style="font-size: 15px; flex-grow: 1">Writing</span>
-            <span style="font-size: 13px; color: var(--accent)">kept 2 of 8</span>
-          </div>
-          <div style="display: flex; align-items: baseline; gap: 14px">
-            <span class="mono" style="font-size: 13px; color: var(--text-dim); width: 26px; flex-shrink: 0">Fri</span>
-            <span style="font-size: 15px; flex-grow: 1">Writing</span>
-            <span class="mono" style="font-size: 13px; color: var(--text-dim)">19:00</span>
-          </div>
-        </div>
+        <div class="grow"></div>
 
         <button type="button" data-goto="declare">Add an intention</button>
 
@@ -573,6 +588,7 @@
         </div>
       </section>
 
+
       <!-- ------------------------ Declare ------------------------ -->
       <section class="screen" data-screen="declare" style="gap: 24px">
         <div style="display: flex; align-items: center; gap: 12px">
@@ -580,7 +596,7 @@
                   style="width: 44px; height: 44px; margin-left: -12px; border: none; color: var(--text-muted)">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 3.5L5.5 9l5.5 5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <h1 style="font-size: 22px; letter-spacing: -0.2px">New intention</h1>
+          <h1 id="declare-title" style="font-size: 22px; letter-spacing: -0.2px">New intention</h1>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px">
@@ -627,17 +643,14 @@
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 10px; flex-grow: 1">
-          <span style="font-size: 14px; color: var(--text-muted)">Put away for the hour</span>
-          <div style="display: flex; flex-wrap: wrap; gap: 6px">
-            <span style="font-size: 14px; padding: 9px 13px; border-radius: 6px; background: var(--surface)">Instagram</span>
-            <span style="font-size: 14px; padding: 9px 13px; border-radius: 6px; background: var(--surface)">X</span>
-            <span style="font-size: 14px; padding: 9px 13px; border-radius: 6px; background: var(--surface)">Mail</span>
-            <button type="button" style="height: auto; padding: 9px 13px; font-size: 14px; color: var(--text-muted)">Add</button>
-          </div>
+          <span style="font-size: 14px; color: var(--text-muted)">Put away while it runs</span>
+          <div id="declare-apps" style="display: flex; flex-wrap: wrap; gap: 6px"></div>
           <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: var(--text-dim)">
-            iPhone only. On Android the app still speaks up before the hour, but it can't put anything away.
+            iPhone only. On Android the app still speaks up beforehand, but it can't put anything away.
           </p>
         </div>
+
+        <p id="declare-error" style="margin: 0; min-height: 17px; font-size: 13px; line-height: 1.4; color: var(--accent)"></p>
 
         <button type="button" class="primary" data-goto="main" style="height: 52px">Save</button>
       </section>
@@ -645,15 +658,15 @@
       <!-- ----------------------- The hour ------------------------ -->
       <section class="screen" data-screen="window">
         <div style="display: flex; align-items: baseline; justify-content: space-between">
-          <h1 style="font-size: 20px; font-weight: 500">Writing</h1>
-          <span class="mono" style="font-size: 14px; color: var(--text-muted)">until 20:00</span>
+          <h1 id="window-title" style="font-size: 20px; font-weight: 500">Writing</h1>
+          <span class="mono" id="window-until" style="font-size: 14px; color: var(--text-muted)">until 20:00</span>
         </div>
 
         <div class="grow"></div>
 
         <div style="display: flex; flex-direction: column; gap: 12px">
           <div class="band" id="window-band" style="height: 184px; gap: 2px"></div>
-          <div class="band-scale"><span>19:00</span><span>now</span><span>20:00</span></div>
+          <div class="band-scale"><span id="window-from">19:00</span><span>now</span><span id="window-to">20:00</span></div>
         </div>
 
         <div style="display: flex; align-items: baseline; gap: 10px; padding-top: 30px">
@@ -667,7 +680,7 @@
           <div class="rule"></div>
           <div style="display: flex; align-items: center; gap: 8px">
             <span style="font-size: 14px; color: var(--text-dim); flex-grow: 1" id="window-apps">Instagram, X and Mail are away</span>
-            <span class="mono" style="font-size: 13px; color: var(--text-dim)">20:00</span>
+            <span class="mono" id="window-back" style="font-size: 13px; color: var(--text-dim)">20:00</span>
           </div>
           <p style="margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-muted)">
             Nothing is being counted or scored. Close this and get on with it.
@@ -675,17 +688,17 @@
         </div>
 
         <div style="display: flex; gap: 10px; margin-top: 20px">
-          <button type="button" class="quiet" id="run-hour" style="height: 48px; flex: 1 1 0; font-size: 14px">Run the hour</button>
+          <button type="button" class="quiet" id="run-hour" style="height: 48px; flex: 1 1 0; font-size: 14px">Run the session</button>
           <button type="button" class="quiet" id="step-away" style="height: 48px; flex: 1 1 0; font-size: 14px">Reach for one</button>
         </div>
 
-        <button type="button" class="quiet" id="end-early" style="height: 48px; margin-top: 10px; font-size: 14px">End the hour early</button>
+        <button type="button" class="quiet" id="end-early" style="height: 48px; margin-top: 10px; font-size: 14px">End it early</button>
       </section>
 
       <!-- ------------------------- Close -------------------------- -->
       <section class="screen" data-screen="close" style="gap: 24px">
         <div style="display: flex; flex-direction: column; gap: 4px">
-          <span class="mono" style="font-size: 13px; color: var(--text-muted)">20:00</span>
+          <span class="mono" id="close-at" style="font-size: 13px; color: var(--text-muted)">20:00</span>
           <h1 id="close-title">The hour held</h1>
         </div>
 
@@ -694,7 +707,7 @@
           <span id="close-line" style="font-size: 14px; color: var(--text-muted)">Nothing you put away was opened.</span>
           <div style="display: flex; align-items: baseline; gap: 8px">
             <span class="mono" id="close-kept" style="font-size: 28px; color: var(--accent)">58</span>
-            <span class="mono" style="font-size: 15px; color: var(--text-dim)">of 60 minutes</span>
+            <span class="mono" id="close-total" style="font-size: 15px; color: var(--text-dim)">of 60 minutes</span>
           </div>
         </div>
 
@@ -702,9 +715,9 @@
 
         <div style="display: flex; flex-direction: column; gap: 14px">
           <div style="display: flex; flex-direction: column; gap: 6px">
-            <h2 style="font-size: 18px; color: var(--text)">Did the writing happen?</h2>
+            <h2 id="close-asks" style="font-size: 18px; color: var(--text)">Did the writing happen?</h2>
             <p style="margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-muted)">
-              The phone can tell you left the apps alone. It can't tell whether you wrote.
+              The phone can tell you left the apps alone. It can't tell whether you did the thing.
             </p>
           </div>
           <div style="display: flex; gap: 10px">
@@ -807,8 +820,8 @@
       <!-- ------------------------- Shield ------------------------- -->
       <section class="screen lock" data-screen="shield" style="justify-content: center; gap: 30px; padding: 44px 28px 34px">
         <div style="display: flex; flex-direction: column; gap: 10px">
-          <h1 style="font-size: 28px">Instagram is away</h1>
-          <p style="margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-muted)">You asked for it back at eight.</p>
+          <h1 id="shield-app" style="font-size: 28px">Instagram is away</h1>
+          <p id="shield-back" style="margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-muted)">You asked for it back at eight.</p>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 10px">
@@ -845,10 +858,38 @@
 
   // ---- state the whole rig reads from ------------------------------------
 
-  // The hour starts at seven; the reminder lands this many minutes before it.
-  var WINDOW_START_MIN = 19 * 60;
-  var leadMinutes = 30;
+  // A day is several intentions, each with its own window, its own lead time
+  // and its own set of apps. Nothing here is inferred: every field was typed.
+  var intentions = [
+    { id: "yoga", name: "Yoga", start: 7 * 60, end: 7 * 60 + 45, lead: 15,
+      apps: ["Instagram", "X", "Mail", "Slack"], days: [1, 2, 3, 4, 5] },
+    { id: "gym", name: "Gym", start: 18 * 60, end: 19 * 60 + 30, lead: 30,
+      apps: ["Slack", "Mail"], days: [1, 3, 5] },
+    { id: "writing", name: "Writing", start: 21 * 60, end: 22 * 60, lead: 45,
+      apps: ["Instagram", "X", "Mail"], days: [1, 2, 3, 4, 5] }
+  ];
+
+  var selected = "writing";
   var bypassed = false;
+
+  function current() {
+    return intentions.filter(function (i) { return i.id === selected; })[0] || intentions[0];
+  }
+
+  // A session may run past midnight -- reading from eleven to half twelve is
+  // an ordinary thing to want -- so the day is a circle, not a line.
+  var DAY = 1440;
+
+  function duration(intention) {
+    return Math.max(1, ((intention.end - intention.start) % DAY + DAY) % DAY);
+  }
+
+  // What yesterday's sessions came to. Illustrative history, not a decision.
+  var YESTERDAY = {
+    yoga: [[0, 45]],
+    gym: [[0, 52], [58, 90]],
+    writing: [[0, 31], [33, 60]]
+  };
 
   // The hour as it is lived: one entry a minute, true for every minute you
   // left the put-away apps alone. This is what the band draws and the scorer
@@ -863,6 +904,16 @@
     timer: null
   };
 
+  function resetHour() {
+    var opens = Math.min(OPENS_AT, duration(current()));
+    hour = {
+      elapsed: opens,
+      present: new Array(opens).fill(true),
+      reaching: false,
+      timer: hour && hour.timer ? hour.timer : null
+    };
+  }
+
   var captions = {
     main: "Tonight has not started, so every tick is unlit. The band is the one recurring object in the app: empty here, filling during the hour, a finished record afterwards, stacked in History.",
     declare: "Everything the app knows, you typed here. The lead time is per intention: writing and a run do not want the same warning.",
@@ -876,7 +927,6 @@
   // ---- small helpers ------------------------------------------------------
 
   function band(el, lit, total) {
-    total = total || WINDOW_MINUTES;
     if (el.childElementCount !== total) {
       el.textContent = "";
       for (var i = 0; i < total; i++) el.appendChild(document.createElement("span"));
@@ -887,13 +937,13 @@
     }
   }
 
-  // A finished night is one gradient with hard stops, not sixty elements: at
-  // 16px tall the ticks would be sub-pixel, and the row stays one thing.
-  function gradient(minutes) {
+  // A finished session is one gradient with hard stops rather than a tick per
+  // minute: at ten or sixteen pixels tall the ticks would be sub-pixel, and the
+  // row stays a single thing to tap.
+  function gradient(minutes, total) {
     var lit = "#E8A33D", unlit = "#2C2820";
-    function pct(m) { return (m / WINDOW_MINUTES) * 100; }
+    function pct(m) { return (m / total) * 100; }
 
-    // Collapse the minute array into lit runs, then lay down hard stops.
     var ranges = [], start = null;
     for (var i = 0; i <= minutes.length; i++) {
       var on = i < minutes.length && minutes[i];
@@ -908,64 +958,124 @@
       stops.push(lit + " " + pct(r[0]) + "% " + pct(r[1]) + "%");
       at = r[1];
     });
-    if (at < WINDOW_MINUTES) stops.push(unlit + " " + pct(at) + "% 100%");
+    if (at < total) stops.push(unlit + " " + pct(at) + "% 100%");
     return "linear-gradient(90deg, " + stops.join(", ") + ")";
   }
 
-  function nightRow(date, minutes, small) {
-    var kept = minutes.filter(Boolean).length;
-    var row = document.createElement("div");
-    row.className = "night";
-    row.innerHTML =
-      '<span class="date"></span>' +
-      '<span style="flex-grow:1;height:' + (small ? 16 : 18) + 'px"></span>' +
-      '<span class="count"></span>';
-    row.children[0].textContent = date;
-    row.children[1].style.background = gradient(minutes);
-    // "out" meant you were elsewhere, which this app no longer knows. A night
-    // with nothing kept is one spent in what you'd put away.
-    row.children[2].textContent = small ? String(kept) : kept + "/60";
-    if (kept >= 48) row.children[2].style.color = "var(--text-muted)";
-    return row;
-  }
-
-  function minutesFrom(ranges) {
-    var out = new Array(WINDOW_MINUTES).fill(false);
+  function minutesFrom(ranges, total) {
+    var out = new Array(total).fill(false);
     ranges.forEach(function (r) {
-      for (var i = r[0]; i < r[1]; i++) out[i] = true;
+      for (var i = r[0]; i < Math.min(r[1], total); i++) out[i] = true;
     });
     return out;
   }
 
-  // ---- the recorded nights, as drawn in the design -----------------------
+  function clock(minuteOfDay) {
+    var m = ((minuteOfDay % 1440) + 1440) % 1440;
+    var h = Math.floor(m / 60), mm = m % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
+  }
 
-  var NIGHTS = [
-    ["09", [[0, 31], [33, 60]]],
-    ["08", [[0, 60]]],
-    ["07", []],
-    ["05", [[0, 60]]],
-    ["04", [[0, 26]]],
-    ["03", [[0, 60]]],
-    ["02", [[0, 57]]],
-    ["01", [[0, 60]]],
-    ["28", [[0, 60]]],
-    ["27", [[0, 52]]]
-  ];
+  function parseClock(text) {
+    var m = /^\s*(\d{1,2})\s*[:.]\s*(\d{2})\s*$/.exec(text || "");
+    if (!m) return null;
+    var h = Number(m[1]), mm = Number(m[2]);
+    if (h > 23 || mm > 59) return null;
+    return h * 60 + mm;
+  }
 
-  function paintNights() {
-    var recent = document.getElementById("main-nights");
-    recent.textContent = "";
-    [["Tue", [[0, 31], [33, 60]]], ["Mon", [[0, 60]]], ["Sun", []]].forEach(function (n) {
-      var row = nightRow(n[0], minutesFrom(n[1]), false);
-      row.children[0].style.width = "26px";
-      row.children[2].style.width = "38px";
-      recent.appendChild(row);
+  function spoken(mins) {
+    if (mins === 0) return "when it starts";
+    if (mins < 60) return mins + " minutes";
+    if (mins === 60) return "an hour";
+    if (mins === 120) return "two hours";
+    return (mins / 60) + " hours";
+  }
+
+  // ---- the day --------------------------------------------------------
+
+  function byStart(a, b) { return a.start - b.start; }
+
+  // Screen Time drops the earlier of two overlapping schedules, so a collision
+  // has to be refused here rather than discovered on the phone. Adjacent
+  // windows misbehave too, hence the gap.
+  var MIN_GAP_MINUTES = 5;
+
+  // Two sessions clash if their spans touch anywhere on that circle, once a
+  // gap is allowed either side. Comparing the shifted copies covers the pair
+  // where one of them has wrapped past midnight.
+  function touches(aStart, aLen, bStart, bLen) {
+    var from = bStart - MIN_GAP_MINUTES, to = bStart + bLen + MIN_GAP_MINUTES;
+    for (var k = -1; k <= 1; k++) {
+      if (aStart < to + k * DAY && from + k * DAY < aStart + aLen) return true;
+    }
+    return false;
+  }
+
+  function collides(candidate) {
+    var clash = null;
+    var mine = duration(candidate);
+    intentions.forEach(function (other) {
+      if (other.id === candidate.id || clash) return;
+      var sharesDay = candidate.days.some(function (d) { return other.days.indexOf(d) !== -1; });
+      if (!sharesDay) return;
+      if (touches(candidate.start, mine, other.start, duration(other))) clash = other;
+    });
+    return clash;
+  }
+
+  function paintDay() {
+    var list = document.getElementById("day-list");
+    list.textContent = "";
+
+    intentions.slice().sort(byStart).forEach(function (it) {
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "slot";
+      row.setAttribute("aria-pressed", String(it.id === selected));
+      row.dataset.intention = it.id;
+      row.innerHTML =
+        '<span class="top">' +
+          '<span class="when"></span>' +
+          '<span class="what"></span>' +
+          '<span class="away"></span>' +
+        '</span>' +
+        '<span class="sub"></span>';
+
+      var top = row.children[0];
+      top.children[0].textContent = clock(it.start);
+      top.children[1].textContent = it.name;
+      top.children[2].textContent = it.apps.length + " away";
+
+      // No band here: today has not happened, and an empty one says nothing.
+      // The second line carries what is actually known in advance.
+      row.children[1].textContent = duration(it) + " min  \u00b7  " +
+        (it.lead === 0 ? "no warning" : spoken(it.lead) + " before");
+      list.appendChild(row);
     });
 
-    var all = document.getElementById("history-nights");
-    all.textContent = "";
-    NIGHTS.forEach(function (n) {
-      all.appendChild(nightRow(n[0], minutesFrom(n[1]), true));
+    document.getElementById("day-count").textContent =
+      intentions.length + (intentions.length === 1 ? " intention" : " intentions");
+
+    var past = document.getElementById("main-nights");
+    past.textContent = "";
+    intentions.slice().sort(byStart).forEach(function (it) {
+      var total = duration(it);
+      var mins = minutesFrom(YESTERDAY[it.id] || [], total);
+      var kept = mins.filter(Boolean).length;
+      var row = document.createElement("div");
+      row.className = "night";
+      row.innerHTML =
+        '<span class="date"></span>' +
+        '<span style="flex-grow:1;height:14px"></span>' +
+        '<span class="count"></span>';
+      row.children[0].style.width = "52px";
+      row.children[0].textContent = it.name;
+      row.children[1].style.background = gradient(mins, total);
+      row.children[2].style.width = "44px";
+      row.children[2].textContent = kept + "/" + total;
+      if (kept / total >= 0.8) row.children[2].style.color = "var(--text-muted)";
+      past.appendChild(row);
     });
   }
 
@@ -990,23 +1100,40 @@
     if (goto) { show(goto.dataset.goto); }
   });
 
-  // ---- the running hour ---------------------------------------------------
+  // ---- the running session ------------------------------------------------
 
   function paintHour() {
+    var it = current(), total = duration(it);
     var present = hour.present.slice();
-    while (present.length < WINDOW_MINUTES) present.push(false);
-    band(document.getElementById("window-band"), present);
-    document.getElementById("window-left").textContent = WINDOW_MINUTES - hour.elapsed;
+    while (present.length < total) present.push(false);
+    present.length = total;
+
+    band(document.getElementById("window-band"), present, total);
+    document.getElementById("window-left").textContent = Math.max(0, total - hour.elapsed);
     document.getElementById("step-away").textContent = hour.reaching ? "Put it down" : "Reach for one";
 
+    document.getElementById("window-title").textContent = it.name;
+    document.getElementById("window-until").textContent = "until " + clock(it.end);
+    document.getElementById("window-from").textContent = clock(it.start);
+    document.getElementById("window-to").textContent = clock(it.end);
+    document.getElementById("window-apps").textContent = sentence(it.apps) + " away";
+    document.getElementById("window-back").textContent = clock(it.end);
+
     var kept = hour.present.filter(Boolean).length;
-    band(document.getElementById("shield-band"), present);
+    band(document.getElementById("shield-band"), present, total);
+    document.getElementById("shield-app").textContent = it.apps[0] + " is away";
+    document.getElementById("shield-back").textContent = "You asked for it back at " + clock(it.end) + ".";
     document.getElementById("shield-kept").textContent = kept + " minutes kept";
-    document.getElementById("shield-left").textContent = (WINDOW_MINUTES - kept) + " to go";
+    document.getElementById("shield-left").textContent = (total - kept) + " to go";
+  }
+
+  function sentence(list) {
+    if (list.length === 1) return list[0];
+    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
   }
 
   function tick() {
-    if (hour.elapsed >= WINDOW_MINUTES) { stopHour(); finish(); return; }
+    if (hour.elapsed >= duration(current())) { stopHour(); finish(); return; }
     hour.present.push(!hour.reaching);
     hour.elapsed += 1;
     paintHour();
@@ -1014,12 +1141,12 @@
 
   function stopHour() {
     if (hour.timer) { clearInterval(hour.timer); hour.timer = null; }
-    document.getElementById("run-hour").textContent = "Run the hour";
+    document.getElementById("run-hour").textContent = "Run the session";
   }
 
   document.getElementById("run-hour").addEventListener("click", function () {
     if (hour.timer) { stopHour(); return; }
-    if (hour.elapsed >= WINDOW_MINUTES) {
+    if (hour.elapsed >= duration(current())) {
       hour = { elapsed: 0, present: [], reaching: false, timer: null };
     }
     this.textContent = "Pause";
@@ -1029,6 +1156,7 @@
 
   document.getElementById("step-away").addEventListener("click", function () {
     hour.reaching = !hour.reaching;
+    document.getElementById("opened").checked = hour.reaching;
     paintHour();
   });
 
@@ -1040,6 +1168,8 @@
   // The close screen never scores anything itself: it asks the server, which
   // runs the same rule the phone app would.
   function finish() {
+    var it = current(), total = duration(it);
+
     // at_place is true for every minute: without location there is no place to
     // fail to be at, so "missed" can no longer happen and the outcomes reduce
     // to held, broken and indeterminate.
@@ -1051,30 +1181,40 @@
     fetch("/api/score", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ minutes: minutes, shield_bypassed: bypassed })
+      body: JSON.stringify({
+        minutes: minutes,
+        shield_bypassed: bypassed,
+        window_minutes: total
+      })
     })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var titles = {
-          held: "The hour held",
-          broken: "The hour broke",
-          missed: "The hour broke",
+          held: it.name + " held",
+          broken: it.name + " broke",
+          missed: it.name + " broke",
           indeterminate: "Not enough signal to say"
         };
         var lines = {
           held: "Nothing you put away was opened.",
           broken: bypassed
-            ? "You pushed past the shield, which ends the hour however much of it was kept."
+            ? "You pushed past the shield, which ends the session however much of it was kept."
             : "You spent more of it in what you'd put away than out of it.",
           missed: "You spent more of it in what you'd put away than out of it.",
-          indeterminate: "Too much of the hour had no usable signal to score it either way."
+          indeterminate: "Too much of it had no usable signal to score either way."
         };
         document.getElementById("close-title").textContent = titles[d.outcome] || d.outcome;
         document.getElementById("close-line").textContent = lines[d.outcome] || "";
         document.getElementById("close-kept").textContent = d.kept;
+        document.getElementById("close-total").textContent = "of " + total + " minutes";
+        document.getElementById("close-at").textContent = clock(it.end);
+        document.getElementById("close-asks").textContent = "Did the " +
+          it.name.toLowerCase() + " happen?";
+
         var present = hour.present.slice();
-        while (present.length < WINDOW_MINUTES) present.push(false);
-        band(document.getElementById("close-band"), present);
+        while (present.length < total) present.push(false);
+        present.length = total;
+        band(document.getElementById("close-band"), present, total);
         show("close");
       })
       .catch(function () {
@@ -1083,73 +1223,157 @@
       });
   }
 
-  // ---- the reminder ------------------------------------------------------
+  // ---- the reminder -------------------------------------------------------
   //
-  // Nothing is predicted. The reminder fires at the distance you set, and the
-  // only question is what it says and when.
-
-  function clock(minuteOfDay) {
-    var m = ((minuteOfDay % 1440) + 1440) % 1440;
-    var h = Math.floor(m / 60), mm = m % 60;
-    return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
-  }
-
-  function spoken(mins) {
-    if (mins === 0) return "when it starts";
-    if (mins < 60) return mins + " minutes";
-    if (mins === 60) return "an hour";
-    if (mins === 120) return "two hours";
-    return (mins / 60) + " hours";
-  }
+  // Nothing is predicted. Each intention fires at the distance its own owner
+  // set, and the only question is what it says and when.
 
   function updateReminder() {
-    var fires = WINDOW_START_MIN - leadMinutes;
+    var it = current();
+    var fires = it.start - it.lead;
 
     document.getElementById("fires").textContent = clock(fires);
     document.getElementById("lead-out").textContent =
-      leadMinutes === 0 ? "none" : (leadMinutes < 60 ? leadMinutes + " min" : spoken(leadMinutes));
+      it.lead === 0 ? "none" : (it.lead < 60 ? it.lead + " min" : spoken(it.lead));
 
-    document.getElementById("what").textContent = leadMinutes === 0
-      ? "No warning. The apps simply go away at 19:00."
-      : "Writing starts at 19:00.";
+    document.getElementById("what").textContent = it.lead === 0
+      ? "No warning. " + sentence(it.apps) + " simply go away at " + clock(it.start) + "."
+      : it.name + " starts at " + clock(it.start) + ".";
 
-    document.getElementById("note").textContent = leadMinutes === 0
+    document.getElementById("note").textContent = it.lead === 0
       ? "Some intentions don't want a heads-up. This one is set to none, so the first you know of it is the shield."
-      : "Fires every day the intention is set for, whatever else is going on. Nothing decides whether you need telling.";
+      : "Fires every day this intention is set for, whatever else is going on. Nothing decides whether you need telling.";
 
     // The lock screen matches.
     document.getElementById("nudge-clock").textContent = clock(fires);
+    document.getElementById("nudge-title").textContent =
+      it.name + " at " + clock(it.start);
     document.getElementById("nudge-body").textContent =
-      spoken(leadMinutes).charAt(0).toUpperCase() + spoken(leadMinutes).slice(1) +
-      ". Instagram, X and Mail go away when it starts.";
-    document.getElementById("nudge-foot").innerHTML = leadMinutes === 0
+      spoken(it.lead).charAt(0).toUpperCase() + spoken(it.lead).slice(1) +
+      ". " + sentence(it.apps) + " go away when it starts.";
+    document.getElementById("nudge-foot").innerHTML = it.lead === 0
       ? "You asked for no warning on this one,<br>so this is the only thing you'd see."
-      : "One notification, at the distance you asked for.<br>Nothing is being guessed about your evening.";
+      : "One notification, at the distance you asked for.<br>Nothing is being guessed about your day.";
 
-    // Today's status line says the same thing in the app's own voice.
-    document.getElementById("main-status").textContent = leadMinutes === 0
-      ? "Starts at seven. No warning set."
-      : "Starts at seven. You'll hear at " + clock(fires) + ".";
-
-    // Keep the two lead-time controls in step.
     document.querySelectorAll("#lead-choices button").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(Number(b.value) === leadMinutes));
+      b.setAttribute("aria-pressed", String(Number(b.value) === it.lead));
     });
-    document.getElementById("lead").value = String(leadMinutes);
+    document.getElementById("lead").value = String(it.lead);
+  }
+
+  // ---- the declare form ---------------------------------------------------
+
+  function paintDeclare() {
+    var it = current();
+    document.getElementById("what-field").value = it.name;
+    document.getElementById("from-field").value = clock(it.start);
+    document.getElementById("to-field").value = clock(it.end);
+    document.getElementById("declare-title").textContent = it.name;
+
+    document.querySelectorAll("#days button").forEach(function (b, i) {
+      b.setAttribute("aria-pressed", String(it.days.indexOf(i + 1) !== -1));
+    });
+
+    var apps = document.getElementById("declare-apps");
+    apps.textContent = "";
+    it.apps.forEach(function (name) {
+      var chip = document.createElement("span");
+      chip.textContent = name;
+      chip.setAttribute("style",
+        "font-size: 14px; padding: 9px 13px; border-radius: 6px; background: var(--surface)");
+      apps.appendChild(chip);
+    });
+    var add = document.createElement("button");
+    add.type = "button";
+    add.textContent = "Add";
+    add.setAttribute("style",
+      "height: auto; padding: 9px 13px; font-size: 14px; color: var(--text-muted)");
+    apps.appendChild(add);
+  }
+
+  function say(message) {
+    document.getElementById("declare-error").textContent = message || "";
+  }
+
+  // Times are only committed if they survive validation; otherwise the field
+  // is put back and the reason said out loud.
+  function commitTimes() {
+    var it = current();
+    var from = parseClock(document.getElementById("from-field").value);
+    var to = parseClock(document.getElementById("to-field").value);
+
+    // Nothing typed is thrown away. An edit that leaves the pair invalid --
+    // which happens whenever you change the start before the end -- keeps your
+    // text on screen and says why, and commits as soon as the other field
+    // makes it coherent.
+    if (from === null || to === null) { say("Times read as 07:30."); return; }
+    if (to === from) { say("It has to end after it starts."); return; }
+
+    var length = ((to - from) % DAY + DAY) % DAY;
+    if (length > 240) {
+      say("That is " + Math.floor(length / 60) + "h" + (length % 60 ? length % 60 : "") +
+          ". Four hours is the longest a session can run.");
+      return;
+    }
+
+    var was = { start: it.start, end: it.end };
+    it.start = from;
+    it.end = to;
+
+    var clash = collides(it);
+    if (clash) {
+      it.start = was.start;
+      it.end = was.end;
+      say("That runs into " + clash.name + " (" + clock(clash.start) + "\u2013" +
+          clock(clash.end) + "). Leave " + MIN_GAP_MINUTES + " minutes between sessions.");
+      return;
+    }
+
+    say("");
+    resetHour();
+    repaint();
+  }
+
+  function repaint() {
+    paintDay();
+    paintDeclare();
+    paintHour();
+    updateReminder();
   }
 
   // ---- controls -----------------------------------------------------------
 
+  document.getElementById("day-list").addEventListener("click", function (e) {
+    var row = e.target.closest("[data-intention]");
+    if (!row) return;
+    selected = row.dataset.intention;
+    say("");
+    resetHour();
+    repaint();
+    show("declare");
+  });
+
   document.getElementById("lead").addEventListener("input", function () {
-    leadMinutes = Number(this.value);
+    current().lead = Number(this.value);
     updateReminder();
   });
 
-  // Declare's own lead-time row drives the same value.
   document.getElementById("lead-choices").addEventListener("click", function (e) {
     var button = e.target.closest("button");
     if (!button) return;
-    leadMinutes = Number(button.value);
+    current().lead = Number(button.value);
+    updateReminder();
+  });
+
+  ["from-field", "to-field"].forEach(function (id) {
+    var field = document.getElementById(id);
+    field.addEventListener("change", commitTimes);
+    field.addEventListener("blur", commitTimes);
+  });
+
+  document.getElementById("what-field").addEventListener("input", function () {
+    current().name = this.value || "Untitled";
+    paintDay();
     updateReminder();
   });
 
@@ -1157,7 +1381,21 @@
   document.getElementById("days").addEventListener("click", function (e) {
     var button = e.target.closest("button");
     if (!button) return;
-    button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    var index = Array.prototype.indexOf.call(button.parentNode.children, button) + 1;
+    var it = current();
+    var at = it.days.indexOf(index);
+    var was = it.days.slice();
+
+    if (at === -1) it.days.push(index); else it.days.splice(at, 1);
+
+    var clash = collides(it);
+    if (clash) {
+      it.days = was;
+      say("That day already has " + clash.name + " at " + clock(clash.start) + ".");
+    } else {
+      say("");
+    }
+    paintDeclare();
   });
 
   document.getElementById("opened").addEventListener("change", function () {
@@ -1171,14 +1409,15 @@
 
   document.getElementById("panel").addEventListener("submit", function (e) { e.preventDefault(); });
 
+
   // ---- go -----------------------------------------------------------------
 
-  paintNights();
-  band(document.getElementById("main-band"), new Array(WINDOW_MINUTES).fill(false));
-  band(document.getElementById("close-band"), minutesFrom([[0, 30], [32, 60]]));
-  paintHour();
+  resetHour();
+  repaint();
+  band(document.getElementById("close-band"),
+       minutesFrom([[0, 30], [32, duration(current())]], duration(current())),
+       duration(current()));
   document.getElementById("caption").textContent = captions.main;
-  updateReminder();
 })();
 </script>
 </body>
