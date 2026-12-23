@@ -46,7 +46,7 @@ print("\nThe page")
 page = client.get("/prototype")
 check("GET /prototype", page.status_code, 200)
 body = page.get_data(as_text=True)
-for screen in ("main", "declare", "window", "close", "history", "nudge", "move", "shield"):
+for screen in ("main", "declare", "window", "close", "history", "nudge", "shield"):
     check(f"screen {screen} present", f'data-screen="{screen}"' in body, True)
 check("no stray Jinja", "{{" not in body, True)
 

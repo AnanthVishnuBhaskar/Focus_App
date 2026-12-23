@@ -430,7 +430,15 @@ def api_score():
     return jsonify(
         outcome=outcome,
         held_fraction=round(held_fraction, 4),
-        kept=sum(1 for s in samples if s.at_declared_place and not s.unknown),
+        # The same definition classify_session scores on: a minute is kept
+        # only if it was both in place and clear of a shielded app. Counting
+        # at_declared_place alone reads every minute as kept once place stops
+        # being a signal.
+        kept=sum(
+            1
+            for s in samples
+            if s.at_declared_place and not s.shielded_app_foreground and not s.unknown
+        ),
         usable=sum(1 for s in samples if not s.unknown),
     )
 

@@ -462,63 +462,46 @@
   <form class="panel" id="panel" autocomplete="off">
     <h1>Focus</h1>
     <p class="sub">
-      The screens, driven by the model. Change what the phone knows twenty
-      minutes before seven and the surface below is whichever one the policy
-      actually picks.
+      You set the hour and what goes away during it. The app's whole job is to
+      tell you in time, then make the putting-away stick.
     </p>
 
     <fieldset>
-      <legend>Twenty minutes before</legend>
+      <legend>The reminder</legend>
 
-      <div class="field" data-input="distance">
-        <label>Where you are</label>
-        <div class="segmented" data-group="distance">
-          <button type="button" value="at" aria-pressed="true">at</button>
-          <button type="button" value="near" aria-pressed="false">near</button>
-          <button type="button" value="far" aria-pressed="false">far</button>
-        </div>
+      <div class="field">
+        <label for="lead">How far ahead to tell you</label>
+        <input type="range" id="lead" min="0" max="120" step="5" value="30">
+        <div class="readout"><span>at the hour</span><span id="lead-out">30 min</span><span>2 h</span></div>
       </div>
 
-      <div class="field" data-input="motion">
-        <label>Moving how</label>
-        <div class="segmented" data-group="motion">
-          <button type="button" value="still" aria-pressed="true">still</button>
-          <button type="button" value="walking" aria-pressed="false">walk</button>
-          <button type="button" value="vehicle" aria-pressed="false">drive</button>
-          <button type="button" value="unknown" aria-pressed="false">?</button>
-        </div>
-      </div>
-
-      <div class="field" data-input="minutes_to_start">
-        <label for="minutes">Minutes to the hour</label>
-        <input type="range" id="minutes" min="5" max="60" step="1" value="20">
-        <div class="readout"><span>5</span><span id="minutes-out">20</span><span>60</span></div>
-      </div>
-
-      <div class="field" data-input="app_minutes_30">
-        <label for="appmins">Minutes in the apps you put away, last half hour</label>
-        <input type="range" id="appmins" min="0" max="30" step="1" value="0">
-        <div class="readout"><span>0</span><span id="appmins-out">0</span><span>30</span></div>
-      </div>
-
-      <div class="field" data-input="prev_held">
-        <label class="check"><input type="checkbox" id="prevheld"> Last one held</label>
-      </div>
-
-      <p class="inert-note" id="inert-note"></p>
+      <p class="inert-note">
+        Set per intention, because the warning that suits sitting down to write
+        is not the one that suits going for a run. Nothing is predicted: if you
+        declared the hour, you get told.
+      </p>
     </fieldset>
 
     <fieldset>
-      <legend>Reasons to stay quiet</legend>
-      <label class="check"><input type="checkbox" data-suppress="travelling"> Away from home base</label>
-      <label class="check"><input type="checkbox" data-suppress="calendar_event_overlaps"> Something in the calendar</label>
-      <label class="check"><input type="checkbox" data-suppress="already_notified_this_session"> Already said something</label>
-      <label class="check"><input type="checkbox" data-suppress="quiet_hours"> Quiet hours</label>
+      <legend>How the hour went</legend>
+
+      <div class="field">
+        <label class="check"><input type="checkbox" id="opened"> You opened something you put away</label>
+      </div>
+
+      <div class="field">
+        <label class="check"><input type="checkbox" id="bypassed"> You pushed past the shield</label>
+      </div>
+
+      <p class="inert-note">
+        Without location there is one thing the phone can honestly say about
+        your hour: whether you reached for what you asked it to hold back.
+      </p>
     </fieldset>
 
     <div class="verdict">
-      <div class="p"><span id="prob">—</span><span>chance it holds</span></div>
-      <p class="what" id="what">Working it out…</p>
+      <div class="p"><span id="fires">18:30</span><span>reminder fires</span></div>
+      <p class="what" id="what">Writing starts at 19:00.</p>
       <p class="note" id="note"></p>
     </div>
   </form>
@@ -534,8 +517,7 @@
       <button type="button" data-screen="close" aria-pressed="false">Close</button>
       <button type="button" data-screen="history" aria-pressed="false">History</button>
       <span class="group">Drawn by iOS</span>
-      <button type="button" data-screen="nudge" aria-pressed="false">Nudge</button>
-      <button type="button" data-screen="move" aria-pressed="false">Move offer</button>
+      <button type="button" data-screen="nudge" aria-pressed="false">Reminder</button>
       <button type="button" data-screen="shield" aria-pressed="false">Shield</button>
     </div>
 
@@ -546,7 +528,7 @@
         <div style="display: flex; flex-direction: column; gap: 18px">
           <div style="display: flex; flex-direction: column; gap: 3px">
             <h1>Writing</h1>
-            <p class="mono" style="margin: 0; font-size: 13px; color: var(--text-muted)">19:00–20:00 at home</p>
+            <p class="mono" style="margin: 0; font-size: 13px; color: var(--text-muted)">19:00–20:00 · 3 apps away</p>
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 9px">
@@ -556,7 +538,7 @@
 
           <div style="display: flex; align-items: center; gap: 10px; padding-top: 2px">
             <span id="main-dot" style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0"></span>
-            <span id="main-status" style="font-size: 15px; flex-grow: 1">You're home. Nothing to do.</span>
+            <span id="main-status" style="font-size: 15px; flex-grow: 1">Starts at seven. You'll hear at half six.</span>
             <span class="mono" id="main-countdown" style="font-size: 13px; color: var(--text-muted)">1:05</span>
           </div>
         </div>
@@ -634,11 +616,14 @@
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 10px">
-          <span style="font-size: 14px; color: var(--text-muted)">Where it happens</span>
-          <button type="button" style="justify-content: flex-start; gap: 10px; background: var(--surface); border: none; padding: 15px; height: auto">
-            <span style="flex-grow: 1; font-size: 16px; text-align: left">Home</span>
-            <span style="font-size: 13px; color: var(--text-muted)">detected</span>
-          </button>
+          <span style="font-size: 14px; color: var(--text-muted)">Tell me beforehand</span>
+          <div class="segmented" id="lead-choices" data-group="lead" style="gap: 6px">
+            <button type="button" value="0" aria-pressed="false">none</button>
+            <button type="button" value="15" aria-pressed="false">15m</button>
+            <button type="button" value="30" aria-pressed="true">30m</button>
+            <button type="button" value="60" aria-pressed="false">1h</button>
+            <button type="button" value="120" aria-pressed="false">2h</button>
+          </div>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 10px; flex-grow: 1">
@@ -681,7 +666,7 @@
         <div style="display: flex; flex-direction: column; gap: 12px">
           <div class="rule"></div>
           <div style="display: flex; align-items: center; gap: 8px">
-            <span style="font-size: 14px; color: var(--text-dim); flex-grow: 1">Instagram, X and Mail are away</span>
+            <span style="font-size: 14px; color: var(--text-dim); flex-grow: 1" id="window-apps">Instagram, X and Mail are away</span>
             <span class="mono" style="font-size: 13px; color: var(--text-dim)">20:00</span>
           </div>
           <p style="margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-muted)">
@@ -691,7 +676,7 @@
 
         <div style="display: flex; gap: 10px; margin-top: 20px">
           <button type="button" class="quiet" id="run-hour" style="height: 48px; flex: 1 1 0; font-size: 14px">Run the hour</button>
-          <button type="button" class="quiet" id="step-away" style="height: 48px; flex: 1 1 0; font-size: 14px">Step out</button>
+          <button type="button" class="quiet" id="step-away" style="height: 48px; flex: 1 1 0; font-size: 14px">Reach for one</button>
         </div>
 
         <button type="button" class="quiet" id="end-early" style="height: 48px; margin-top: 10px; font-size: 14px">End the hour early</button>
@@ -706,7 +691,7 @@
 
         <div style="display: flex; flex-direction: column; gap: 11px">
           <div class="band" id="close-band" style="height: 78px; gap: 1.5px"></div>
-          <span id="close-line" style="font-size: 14px; color: var(--text-muted)">You were home, and nothing you put away was opened.</span>
+          <span id="close-line" style="font-size: 14px; color: var(--text-muted)">Nothing you put away was opened.</span>
           <div style="display: flex; align-items: baseline; gap: 8px">
             <span class="mono" id="close-kept" style="font-size: 28px; color: var(--accent)">58</span>
             <span class="mono" style="font-size: 15px; color: var(--text-dim)">of 60 minutes</span>
@@ -719,7 +704,7 @@
           <div style="display: flex; flex-direction: column; gap: 6px">
             <h2 style="font-size: 18px; color: var(--text)">Did the writing happen?</h2>
             <p style="margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-muted)">
-              The phone can tell you stayed put. It can't tell whether you wrote.
+              The phone can tell you left the apps alone. It can't tell whether you wrote.
             </p>
           </div>
           <div style="display: flex; gap: 10px">
@@ -803,8 +788,8 @@
             <span class="app">Focus</span>
             <span class="when">now</span>
           </div>
-          <p class="title" id="nudge-title">You're usually home by now</p>
-          <p class="body" id="nudge-body">Writing starts at seven. You're about 25 minutes out.</p>
+          <p class="title" id="nudge-title">Writing at seven</p>
+          <p class="body" id="nudge-body">Half an hour. Instagram, X and Mail go away when it starts.</p>
         </div>
 
         <div class="decoy">
@@ -813,40 +798,9 @@
           <span class="when">21m</span>
         </div>
 
-        <p class="footnote">
-          One notification, and only because you're not where<br>
-          you usually are. Had you been home, nothing.
-        </p>
-      </section>
-
-      <!-- ----------------------- Move offer ----------------------- -->
-      <section class="screen lock" data-screen="move">
-        <div class="clock">
-          <p class="day">Wednesday 9 December</p>
-          <p class="time" id="move-clock">18:48</p>
-        </div>
-
-        <div class="grow"></div>
-
-        <div class="notification">
-          <div class="head">
-            <span class="icon"></span>
-            <span class="app">Focus</span>
-            <span class="when">now</span>
-          </div>
-          <p class="title">Seven looks unlikely tonight</p>
-          <p class="body" id="move-body">
-            You're 40 minutes out, and you usually need a quarter of an hour to settle. Eight works most Wednesdays.
-          </p>
-          <div class="actions">
-            <button type="button" class="yes">Move to 20:00</button>
-            <button type="button" class="no">Leave it</button>
-          </div>
-        </div>
-
-        <p class="footnote">
-          Moving changes tonight only. The app never reschedules<br>
-          anything on its own, and never asks twice.
+        <p class="footnote" id="nudge-foot">
+          One notification, at the distance you asked for.<br>
+          Nothing is being guessed about your evening.
         </p>
       </section>
 
@@ -891,35 +845,31 @@
 
   // ---- state the whole rig reads from ------------------------------------
 
-  var scenario = {
-    distance: "at",
-    motion: "still",
-    minutes_to_start: 20,
-    app_minutes_30: 0,
-    prev_held: false,
-    suppression: {}
-  };
+  // The hour starts at seven; the reminder lands this many minutes before it.
+  var WINDOW_START_MIN = 19 * 60;
+  var leadMinutes = 30;
+  var bypassed = false;
 
-  // The hour as it is lived: one entry a minute, true where the conditions
-  // held. This is the thing the band draws and the scorer scores.
+  // The hour as it is lived: one entry a minute, true for every minute you
+  // left the put-away apps alone. This is what the band draws and the scorer
+  // scores. Without location there is nothing else to record.
   // Opens twenty-two minutes in, as the design draws it. The window screen and
   // the shield both read from here, so they can never disagree.
   var OPENS_AT = 22;
   var hour = {
     elapsed: OPENS_AT,
     present: new Array(OPENS_AT).fill(true),
-    away: false,
+    reaching: false,
     timer: null
   };
 
   var captions = {
     main: "Tonight has not started, so every tick is unlit. The band is the one recurring object in the app: empty here, filling during the hour, a finished record afterwards, stacked in History.",
-    declare: "You schedule; the app only ever proposes. Shielding is iPhone-only, and the form says so rather than hiding it.",
-    window: "Run the hour to watch it fill. Step out and the ticks stop lighting — that is the whole scoring rule, visible.",
-    close: "Scored by the same code the phone would run. Two minutes away at the half hour still counts as held, because the threshold is eight tenths, not perfection.",
+    declare: "Everything the app knows, you typed here. The lead time is per intention: writing and a run do not want the same warning.",
+    window: "Run the hour to watch it fill. Reach for a put-away app and the ticks stop lighting — that is the whole scoring rule, visible.",
+    close: "Scored by the same code the phone would run. A minute or two of slipping still counts as held, because the threshold is eight tenths, not perfection.",
     history: "Ten hours stacked. The patterns underneath need four observations before they are shown at all.",
-    nudge: "iOS draws this, not us. We choose the title and the body; everything else is the system's.",
-    move: "The only notification with buttons. It offers one alternative time, once.",
+    nudge: "iOS draws this, not us. It fires because you asked for it at this distance, not because anything was predicted.",
     shield: "The shield is where the design and the platform disagree — see the note on the screen."
   };
 
@@ -972,7 +922,9 @@
       '<span class="count"></span>';
     row.children[0].textContent = date;
     row.children[1].style.background = gradient(minutes);
-    row.children[2].textContent = kept === 0 ? "out" : (small ? String(kept) : kept + "/60");
+    // "out" meant you were elsewhere, which this app no longer knows. A night
+    // with nothing kept is one spent in what you'd put away.
+    row.children[2].textContent = small ? String(kept) : kept + "/60";
     if (kept >= 48) row.children[2].style.color = "var(--text-muted)";
     return row;
   }
@@ -1045,7 +997,7 @@
     while (present.length < WINDOW_MINUTES) present.push(false);
     band(document.getElementById("window-band"), present);
     document.getElementById("window-left").textContent = WINDOW_MINUTES - hour.elapsed;
-    document.getElementById("step-away").textContent = hour.away ? "Come back" : "Step out";
+    document.getElementById("step-away").textContent = hour.reaching ? "Put it down" : "Reach for one";
 
     var kept = hour.present.filter(Boolean).length;
     band(document.getElementById("shield-band"), present);
@@ -1055,7 +1007,7 @@
 
   function tick() {
     if (hour.elapsed >= WINDOW_MINUTES) { stopHour(); finish(); return; }
-    hour.present.push(!hour.away);
+    hour.present.push(!hour.reaching);
     hour.elapsed += 1;
     paintHour();
   }
@@ -1068,7 +1020,7 @@
   document.getElementById("run-hour").addEventListener("click", function () {
     if (hour.timer) { stopHour(); return; }
     if (hour.elapsed >= WINDOW_MINUTES) {
-      hour = { elapsed: 0, present: [], away: false, timer: null };
+      hour = { elapsed: 0, present: [], reaching: false, timer: null };
     }
     this.textContent = "Pause";
     hour.timer = setInterval(tick, 120);
@@ -1076,7 +1028,7 @@
   });
 
   document.getElementById("step-away").addEventListener("click", function () {
-    hour.away = !hour.away;
+    hour.reaching = !hour.reaching;
     paintHour();
   });
 
@@ -1088,28 +1040,33 @@
   // The close screen never scores anything itself: it asks the server, which
   // runs the same rule the phone app would.
   function finish() {
-    var minutes = hour.present.map(function (here) {
-      return { at_place: here, shielded_app: false, unknown: false };
+    // at_place is true for every minute: without location there is no place to
+    // fail to be at, so "missed" can no longer happen and the outcomes reduce
+    // to held, broken and indeterminate.
+    var minutes = hour.present.map(function (left_alone) {
+      return { at_place: true, shielded_app: !left_alone, unknown: false };
     });
-    if (!minutes.length) minutes = [{ at_place: false, shielded_app: false, unknown: false }];
+    if (!minutes.length) minutes = [{ at_place: true, shielded_app: true, unknown: false }];
 
     fetch("/api/score", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ minutes: minutes, shield_bypassed: false })
+      body: JSON.stringify({ minutes: minutes, shield_bypassed: bypassed })
     })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var titles = {
           held: "The hour held",
           broken: "The hour broke",
-          missed: "You never got there",
+          missed: "The hour broke",
           indeterminate: "Not enough signal to say"
         };
         var lines = {
-          held: "You were home, and nothing you put away was opened.",
-          broken: "You were away for more of it than not.",
-          missed: "Nothing in the first ten minutes put you at home.",
+          held: "Nothing you put away was opened.",
+          broken: bypassed
+            ? "You pushed past the shield, which ends the hour however much of it was kept."
+            : "You spent more of it in what you'd put away than out of it.",
+          missed: "You spent more of it in what you'd put away than out of it.",
           indeterminate: "Too much of the hour had no usable signal to score it either way."
         };
         document.getElementById("close-title").textContent = titles[d.outcome] || d.outcome;
@@ -1126,87 +1083,74 @@
       });
   }
 
-  // ---- the pre-window decision -------------------------------------------
+  // ---- the reminder ------------------------------------------------------
+  //
+  // Nothing is predicted. The reminder fires at the distance you set, and the
+  // only question is what it says and when.
 
-  var DISTANCE_WORDS = { at: "at home", near: "a few minutes out", far: "a long way out" };
-
-  function decide() {
-    fetch("/api/decide", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(scenario)
-    })
-      .then(function (r) { return r.json(); })
-      .then(render)
-      .catch(function () {
-        document.getElementById("what").textContent = "Couldn't reach the model.";
-      });
+  function clock(minuteOfDay) {
+    var m = ((minuteOfDay % 1440) + 1440) % 1440;
+    var h = Math.floor(m / 60), mm = m % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
   }
 
-  function render(d) {
-    document.getElementById("prob").textContent = Math.round(d.probability * 100) + "%";
+  function spoken(mins) {
+    if (mins === 0) return "when it starts";
+    if (mins < 60) return mins + " minutes";
+    if (mins === 60) return "an hour";
+    if (mins === 120) return "two hours";
+    return (mins / 60) + " hours";
+  }
 
-    // Mark the controls the current coefficients don't read, and say once why.
-    var live = d.live_inputs || {}, inert = 0;
-    document.querySelectorAll("[data-input]").forEach(function (field) {
-      if (live[field.dataset.input] === false) {
-        field.setAttribute("data-inert", "");
-        inert += 1;
-      } else {
-        field.removeAttribute("data-inert");
-      }
+  function updateReminder() {
+    var fires = WINDOW_START_MIN - leadMinutes;
+
+    document.getElementById("fires").textContent = clock(fires);
+    document.getElementById("lead-out").textContent =
+      leadMinutes === 0 ? "none" : (leadMinutes < 60 ? leadMinutes + " min" : spoken(leadMinutes));
+
+    document.getElementById("what").textContent = leadMinutes === 0
+      ? "No warning. The apps simply go away at 19:00."
+      : "Writing starts at 19:00.";
+
+    document.getElementById("note").textContent = leadMinutes === 0
+      ? "Some intentions don't want a heads-up. This one is set to none, so the first you know of it is the shield."
+      : "Fires every day the intention is set for, whatever else is going on. Nothing decides whether you need telling.";
+
+    // The lock screen matches.
+    document.getElementById("nudge-clock").textContent = clock(fires);
+    document.getElementById("nudge-body").textContent =
+      spoken(leadMinutes).charAt(0).toUpperCase() + spoken(leadMinutes).slice(1) +
+      ". Instagram, X and Mail go away when it starts.";
+    document.getElementById("nudge-foot").innerHTML = leadMinutes === 0
+      ? "You asked for no warning on this one,<br>so this is the only thing you'd see."
+      : "One notification, at the distance you asked for.<br>Nothing is being guessed about your evening.";
+
+    // Today's status line says the same thing in the app's own voice.
+    document.getElementById("main-status").textContent = leadMinutes === 0
+      ? "Starts at seven. No warning set."
+      : "Starts at seven. You'll hear at " + clock(fires) + ".";
+
+    // Keep the two lead-time controls in step.
+    document.querySelectorAll("#lead-choices button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.value) === leadMinutes));
     });
-    document.getElementById("inert-note").textContent = inert
-      ? "Only location moves the answer yet. A fresh install carries the hand-set " +
-        "prior, which gives every other input a weight of zero; they start counting " +
-        "once there is enough history to fit a model."
-      : "";
-
-    var says = {
-      on_track: "Says nothing.",
-      nudge: "Sends one notification.",
-      offer_move: "Offers to move the hour."
-    };
-    document.getElementById("what").textContent = says[d.decision] || d.decision;
-
-    var note = "Bands at " + Math.round(d.bands.nudge_floor * 100) + "% and " +
-      Math.round(d.bands.on_track_floor * 100) + "%" +
-      (d.quantile_bands ? ", from your own history." : ", the fixed starting pair.");
-    if (d.suppressed && d.before_suppression !== "on_track") {
-      note += " It would have " + (d.before_suppression === "nudge" ? "nudged" : "offered a move") +
-        ", but a reason to stay quiet outranks that.";
-    }
-    document.getElementById("note").textContent = note;
-
-    // The phone shows whichever surface the policy chose.
-    if (d.decision === "nudge") {
-      document.getElementById("nudge-body").textContent =
-        "Writing starts at seven. You're " + DISTANCE_WORDS[scenario.distance] + ".";
-      show("nudge");
-    } else if (d.decision === "offer_move") {
-      document.getElementById("move-body").textContent =
-        "You're " + DISTANCE_WORDS[scenario.distance] +
-        ", and you usually need a quarter of an hour to settle. Eight works most Wednesdays.";
-      show("move");
-    } else {
-      document.getElementById("main-status").textContent =
-        scenario.distance === "at" ? "You're home. Nothing to do." : "On track. Nothing to do.";
-      show("main");
-    }
+    document.getElementById("lead").value = String(leadMinutes);
   }
 
   // ---- controls -----------------------------------------------------------
 
-  document.querySelectorAll('.panel .segmented[data-group]').forEach(function (group) {
-    group.addEventListener("click", function (e) {
-      var button = e.target.closest("button");
-      if (!button) return;
-      group.querySelectorAll("button").forEach(function (b) {
-        b.setAttribute("aria-pressed", String(b === button));
-      });
-      scenario[group.dataset.group] = button.value;
-      decide();
-    });
+  document.getElementById("lead").addEventListener("input", function () {
+    leadMinutes = Number(this.value);
+    updateReminder();
+  });
+
+  // Declare's own lead-time row drives the same value.
+  document.getElementById("lead-choices").addEventListener("click", function (e) {
+    var button = e.target.closest("button");
+    if (!button) return;
+    leadMinutes = Number(button.value);
+    updateReminder();
   });
 
   // Declare's day row is a real multi-select, so it toggles rather than picks.
@@ -1216,28 +1160,13 @@
     button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") === "true" ? "false" : "true");
   });
 
-  function slider(id, key, out) {
-    var input = document.getElementById(id);
-    input.addEventListener("input", function () {
-      document.getElementById(out).textContent = input.value;
-      scenario[key] = Number(input.value);
-      decide();
-    });
-  }
-
-  slider("minutes", "minutes_to_start", "minutes-out");
-  slider("appmins", "app_minutes_30", "appmins-out");
-
-  document.getElementById("prevheld").addEventListener("change", function () {
-    scenario.prev_held = this.checked;
-    decide();
+  document.getElementById("opened").addEventListener("change", function () {
+    hour.reaching = this.checked;
+    paintHour();
   });
 
-  document.querySelectorAll("[data-suppress]").forEach(function (box) {
-    box.addEventListener("change", function () {
-      scenario.suppression[box.dataset.suppress] = box.checked;
-      decide();
-    });
+  document.getElementById("bypassed").addEventListener("change", function () {
+    bypassed = this.checked;
   });
 
   document.getElementById("panel").addEventListener("submit", function (e) { e.preventDefault(); });
@@ -1249,7 +1178,7 @@
   band(document.getElementById("close-band"), minutesFrom([[0, 30], [32, 60]]));
   paintHour();
   document.getElementById("caption").textContent = captions.main;
-  decide();
+  updateReminder();
 })();
 </script>
 </body>
