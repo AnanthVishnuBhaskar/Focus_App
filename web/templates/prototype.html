@@ -35,19 +35,43 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  .rig {
-    display: grid;
-    grid-template-columns: 320px 1fr;
-    gap: 48px;
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 40px 32px 72px;
-    align-items: start;
+  /* The page is the app. On a phone it fills the screen; on a desktop it sits
+     in the middle at the size it would really be. */
+  .app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 28px 16px;
   }
 
-  @media (max-width: 900px) {
-    .rig { grid-template-columns: 1fr; gap: 32px; }
-    .panel { position: static; }
+  .demo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 390px;
+    max-width: 100%;
+    opacity: 0.55;
+  }
+
+  .demo:hover, .demo:focus-within { opacity: 1; }
+
+  .demo label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    color: var(--text-faint);
+    white-space: nowrap;
+  }
+
+  .demo input { flex-grow: 1; }
+  .demo span { font-size: 12px; color: var(--text-dim); width: 40px; text-align: right; }
+
+  @media (max-width: 430px) {
+    .app { padding: 0; gap: 0; justify-content: flex-start; }
+    .demo { padding: 10px 16px; width: 100%; }
   }
 
   /* ---- the rig around the phone stays quiet: the screen is the subject ---- */
@@ -231,24 +255,35 @@
   .rail { display: flex; flex-wrap: wrap; gap: 6px; }
 
   .rail button {
-    height: 32px;
-    padding: 0 12px;
-    border: 1px solid var(--rule);
-    border-radius: 6px;
+    height: 26px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 5px;
     background: transparent;
     color: var(--text-dim);
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: 12px;
     cursor: pointer;
   }
 
-  .rail button[aria-pressed="true"] { border-color: var(--border); color: var(--text); }
+  .rail button:hover { color: var(--text-secondary); }
+
+  .rail button[aria-pressed="true"] { background: var(--surface); color: var(--text); }
+
+  .rail-note {
+    max-width: 390px;
+    margin: -4px 0 2px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--text-faint);
+  }
 
   .rail .group {
     align-self: center;
-    margin: 0 4px 0 10px;
+    margin: 0 2px 0 12px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10px;
+    letter-spacing: 0.3px;
     color: var(--text-faint);
   }
 
@@ -257,11 +292,23 @@
   .phone {
     width: 390px;
     height: 844px;
+    max-width: 100%;
     border-radius: 44px;
     border: 1px solid var(--border);
     overflow: hidden;
     position: relative;
     background: var(--ground);
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 430px) {
+    .phone {
+      width: 100%;
+      height: auto;
+      min-height: calc(100vh - 44px);
+      border: none;
+      border-radius: 0;
+    }
   }
 
   .screen {
@@ -495,72 +542,8 @@
 </head>
 <body data-window-minutes="{{ window_minutes }}">
 
-<div class="rig">
-
-  <!-- ============================ controls ============================ -->
-  <form class="panel" id="panel" autocomplete="off">
-    <h1>Focus</h1>
-    <p class="sub">
-      You set the hour and what goes away during it. The app's whole job is to
-      tell you in time, then make the putting-away stick.
-    </p>
-
-    <fieldset>
-      <legend>The reminder</legend>
-
-      <div class="field">
-        <label for="lead">How far ahead to tell you</label>
-        <input type="range" id="lead" min="0" max="120" step="5" value="30">
-        <div class="readout"><span>at the hour</span><span id="lead-out">30 min</span><span>2 h</span></div>
-      </div>
-
-      <p class="inert-note">
-        Set per intention, because the warning that suits sitting down to write
-        is not the one that suits going for a run. Nothing is predicted: if you
-        declared the hour, you get told.
-      </p>
-    </fieldset>
-
-    <fieldset>
-      <legend>How the hour went</legend>
-
-      <div class="field">
-        <label class="check"><input type="checkbox" id="opened"> You opened something you put away</label>
-      </div>
-
-      <div class="field">
-        <label class="check"><input type="checkbox" id="bypassed"> You pushed past the shield</label>
-      </div>
-
-      <p class="inert-note">
-        Without location there is one thing the phone can honestly say about
-        your hour: whether you reached for what you asked it to hold back.
-      </p>
-    </fieldset>
-
-    <div class="verdict">
-      <div class="p"><span id="fires">18:30</span><span>reminder fires</span></div>
-      <p class="what" id="what">Writing starts at 19:00.</p>
-      <p class="note" id="note"></p>
-    </div>
-  </form>
-
-  <!-- ============================= phone ============================== -->
-  <div class="stage">
-
-    <div class="rail" id="rail">
-      <span class="group">In the app</span>
-      <button type="button" data-screen="main" aria-pressed="true">Today</button>
-      <button type="button" data-screen="declare" aria-pressed="false">Declare</button>
-      <button type="button" data-screen="window" aria-pressed="false">The hour</button>
-      <button type="button" data-screen="close" aria-pressed="false">Close</button>
-      <button type="button" data-screen="history" aria-pressed="false">History</button>
-      <span class="group">Drawn by iOS</span>
-      <button type="button" data-screen="nudge" aria-pressed="false">Reminder</button>
-      <button type="button" data-screen="shield" aria-pressed="false">Shield</button>
-    </div>
-
-    <div class="phone">
+<div class="app">
+  <div class="phone">
 
       <!-- ------------------------- Today ------------------------- -->
       <section class="screen" data-screen="main" data-active style="gap: 22px">
@@ -846,11 +829,16 @@
 
     </div>
 
-    <p class="caption" id="caption"></p>
+    <!-- The one thing that is not the app: a way to move through the day,
+         because the reminder and the shield appear at a time rather than at
+         a tap, and you cannot wait until nine to see them. -->
+    <div class="demo">
+      <label for="now">Demo clock</label>
+      <input type="range" id="now" min="0" max="1439" step="5" value="380">
+      <span class="mono" id="now-out">06:20</span>
+    </div>
   </div>
-</div>
-
-<script>
+</div><script>
 (function () {
   "use strict";
 
@@ -914,15 +902,6 @@
     };
   }
 
-  var captions = {
-    main: "Tonight has not started, so every tick is unlit. The band is the one recurring object in the app: empty here, filling during the hour, a finished record afterwards, stacked in History.",
-    declare: "Everything the app knows, you typed here. The lead time is per intention: writing and a run do not want the same warning.",
-    window: "Run the hour to watch it fill. Reach for a put-away app and the ticks stop lighting — that is the whole scoring rule, visible.",
-    close: "Scored by the same code the phone would run. A minute or two of slipping still counts as held, because the threshold is eight tenths, not perfection.",
-    history: "Ten hours stacked. The patterns underneath need four observations before they are shown at all.",
-    nudge: "iOS draws this, not us. It fires because you asked for it at this distance, not because anything was predicted.",
-    shield: "The shield is where the design and the platform disagree — see the note on the screen."
-  };
 
   // ---- small helpers ------------------------------------------------------
 
@@ -1086,16 +1065,10 @@
       if (s.dataset.screen === name) s.setAttribute("data-active", "");
       else s.removeAttribute("data-active");
     });
-    document.querySelectorAll("#rail button").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b.dataset.screen === name));
-    });
-    document.getElementById("caption").textContent = captions[name] || "";
     if (name === "window") paintHour();
   }
 
   document.addEventListener("click", function (e) {
-    var rail = e.target.closest("#rail button");
-    if (rail) { show(rail.dataset.screen); return; }
     var goto = e.target.closest("[data-goto]");
     if (goto) { show(goto.dataset.goto); }
   });
@@ -1156,7 +1129,6 @@
 
   document.getElementById("step-away").addEventListener("click", function () {
     hour.reaching = !hour.reaching;
-    document.getElementById("opened").checked = hour.reaching;
     paintHour();
   });
 
@@ -1232,18 +1204,6 @@
     var it = current();
     var fires = it.start - it.lead;
 
-    document.getElementById("fires").textContent = clock(fires);
-    document.getElementById("lead-out").textContent =
-      it.lead === 0 ? "none" : (it.lead < 60 ? it.lead + " min" : spoken(it.lead));
-
-    document.getElementById("what").textContent = it.lead === 0
-      ? "No warning. " + sentence(it.apps) + " simply go away at " + clock(it.start) + "."
-      : it.name + " starts at " + clock(it.start) + ".";
-
-    document.getElementById("note").textContent = it.lead === 0
-      ? "Some intentions don't want a heads-up. This one is set to none, so the first you know of it is the shield."
-      : "Fires every day this intention is set for, whatever else is going on. Nothing decides whether you need telling.";
-
     // The lock screen matches.
     document.getElementById("nudge-clock").textContent = clock(fires);
     document.getElementById("nudge-title").textContent =
@@ -1258,7 +1218,6 @@
     document.querySelectorAll("#lead-choices button").forEach(function (b) {
       b.setAttribute("aria-pressed", String(Number(b.value) === it.lead));
     });
-    document.getElementById("lead").value = String(it.lead);
   }
 
   // ---- the declare form ---------------------------------------------------
@@ -1341,7 +1300,109 @@
     updateReminder();
   }
 
+  // ---- the clock ----------------------------------------------------------
+  //
+  // The app is driven by the time of day: a reminder lands before a session, a
+  // shield stands while one runs, a summary follows it. Moving the clock makes
+  // those happen, rather than reaching them from a menu that would not exist
+  // on a phone.
+
+  var now = 380;
+  var moment = null;
+
+  function within(start, length, t) {
+    for (var k = -1; k <= 1; k++) {
+      var from = start + k * DAY;
+      if (t >= from && t < from + length) return true;
+    }
+    return false;
+  }
+
+  function runningAt(t) {
+    return intentions.filter(function (it) {
+      return within(it.start, duration(it), t);
+    })[0] || null;
+  }
+
+  function warningAt(t) {
+    return intentions.filter(function (it) {
+      return it.lead > 0 && within(it.start - it.lead, it.lead, t);
+    })[0] || null;
+  }
+
+  // A session just finished: show the summary for a few minutes afterwards.
+  function justEndedAt(t) {
+    return intentions.filter(function (it) {
+      return within(it.start + duration(it), 10, t);
+    })[0] || null;
+  }
+
+  function clockMoved() {
+    document.getElementById("now-out").textContent = clock(now);
+
+    var running = runningAt(now);
+    var warning = warningAt(now);
+    var ended = justEndedAt(now);
+    var place, who;
+
+    if (running) { place = "window"; who = running; }
+    else if (warning) { place = "nudge"; who = warning; }
+    else if (ended) { place = "close"; who = ended; }
+    else { place = "main"; who = null; }
+
+    var mark = place + ":" + (who ? who.id : "-");
+    var sameMoment = mark === moment;
+    moment = mark;
+
+    if (who) { selected = who.id; }
+
+    // Scrubbing within a session moves it along, so the band fills as the
+    // clock does -- unless the session is being run by hand, which owns it.
+    if (place === "window") {
+      if (!hour.timer) {
+        var through = Math.max(0, Math.min(duration(who), ((now - who.start) % DAY + DAY) % DAY));
+        hour = {
+          elapsed: through,
+          present: new Array(through).fill(hour.reaching ? false : true),
+          reaching: hour.reaching,
+          timer: null
+        };
+      }
+      repaint();
+      if (!sameMoment) show("window"); else paintHour();
+      return;
+    }
+
+    if (sameMoment) { repaint(); return; }
+
+    if (place === "close") {
+      // Nothing recorded the session the clock skipped over, so take it as
+      // having run its course: a summary of an unobserved session should not
+      // read as a failure.
+      if (!hour.present.length || hour.elapsed < duration(who)) {
+        hour = {
+          elapsed: duration(who),
+          present: new Array(duration(who)).fill(true),
+          reaching: false,
+          timer: null
+        };
+      }
+      repaint();
+      finish();
+      return;
+    }
+
+    repaint();
+    show(place);
+  }
+
   // ---- controls -----------------------------------------------------------
+
+  document.getElementById("now").addEventListener("input", function () {
+    now = Number(this.value);
+    clockMoved();
+  });
+
 
   document.getElementById("day-list").addEventListener("click", function (e) {
     var row = e.target.closest("[data-intention]");
@@ -1351,11 +1412,6 @@
     resetHour();
     repaint();
     show("declare");
-  });
-
-  document.getElementById("lead").addEventListener("input", function () {
-    current().lead = Number(this.value);
-    updateReminder();
   });
 
   document.getElementById("lead-choices").addEventListener("click", function (e) {
@@ -1398,26 +1454,15 @@
     paintDeclare();
   });
 
-  document.getElementById("opened").addEventListener("change", function () {
-    hour.reaching = this.checked;
-    paintHour();
-  });
-
-  document.getElementById("bypassed").addEventListener("change", function () {
-    bypassed = this.checked;
-  });
-
-  document.getElementById("panel").addEventListener("submit", function (e) { e.preventDefault(); });
-
 
   // ---- go -----------------------------------------------------------------
 
   resetHour();
   repaint();
+  clockMoved();
   band(document.getElementById("close-band"),
        minutesFrom([[0, 30], [32, duration(current())]], duration(current())),
        duration(current()));
-  document.getElementById("caption").textContent = captions.main;
 })();
 </script>
 </body>
