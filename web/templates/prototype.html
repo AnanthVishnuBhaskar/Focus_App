@@ -47,31 +47,8 @@
     padding: 28px 16px;
   }
 
-  .demo {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 390px;
-    max-width: 100%;
-    opacity: 0.55;
-  }
-
-  .demo:hover, .demo:focus-within { opacity: 1; }
-
-  .demo label {
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.3px;
-    color: var(--text-faint);
-    white-space: nowrap;
-  }
-
-  .demo input { flex-grow: 1; }
-  .demo span { font-size: 12px; color: var(--text-dim); width: 40px; text-align: right; }
-
   @media (max-width: 430px) {
     .app { padding: 0; gap: 0; justify-content: flex-start; }
-    .demo { padding: 10px 16px; width: 100%; }
   }
 
   /* ---- the rig around the phone stays quiet: the screen is the subject ---- */
@@ -311,6 +288,22 @@
     }
   }
 
+  /* The real time, where a phone puts it. */
+  .status {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .status span { font-size: 13px; font-weight: 500; color: var(--text); }
+
   .screen {
     position: absolute;
     inset: 0;
@@ -545,10 +538,12 @@
 <div class="app">
   <div class="phone">
 
+      <div class="status"><span class="mono" id="status-time">--:--</span></div>
+
       <!-- ------------------------- Today ------------------------- -->
       <section class="screen" data-screen="main" data-active style="gap: 22px">
         <div style="display: flex; align-items: baseline; justify-content: space-between">
-          <h1>Tuesday</h1>
+          <h1 id="day-name">Today</h1>
           <span id="day-count" style="font-size: 14px; color: var(--text-muted)"></span>
         </div>
 
@@ -829,14 +824,6 @@
 
     </div>
 
-    <!-- The one thing that is not the app: a way to move through the day,
-         because the reminder and the shield appear at a time rather than at
-         a tap, and you cannot wait until nine to see them. -->
-    <div class="demo">
-      <label for="now">Demo clock</label>
-      <input type="range" id="now" min="0" max="1439" step="5" value="380">
-      <span class="mono" id="now-out">06:20</span>
-    </div>
   </div>
 </div><script>
 (function () {
@@ -1003,11 +990,39 @@
     return clash;
   }
 
-  function paintDay() {
+  // Where a session sits relative to now, within this one day. An overnight
+  // session runs past the end of the day, so its tail belongs to the morning.
+  function relative(it, nowMin) {
+    var length = duration(it);
+    var end = it.start + length;
+
+    if (nowMin >= it.start && nowMin < end) return "now";
+    if (end > DAY && nowMin < end - DAY) return "now";
+    if (end <= DAY && nowMin >= end) return "done";
+
+    var until = it.start - nowMin;
+    if (until <= 0) return "";
+    if (until < 60) return "in " + until + " min";
+    if (until < 240) {
+      var h = Math.floor(until / 60), m = until % 60;
+      return "in " + h + " h" + (m ? " " + m + " min" : "");
+    }
+    return "";
+  }
+
+  function paintDay(nowMin, weekday) {
+    if (nowMin === undefined) {
+      var at = rightNow();
+      nowMin = at.minutes;
+      weekday = at.weekday;
+    }
+
     var list = document.getElementById("day-list");
     list.textContent = "";
 
-    intentions.slice().sort(byStart).forEach(function (it) {
+    var todays = intentions.filter(function (it) { return onToday(it, weekday); });
+
+    todays.slice().sort(byStart).forEach(function (it) {
       var row = document.createElement("button");
       row.type = "button";
       row.className = "slot";
@@ -1024,21 +1039,28 @@
       var top = row.children[0];
       top.children[0].textContent = clock(it.start);
       top.children[1].textContent = it.name;
-      top.children[2].textContent = it.apps.length + " away";
+      // The right-hand slot carries timing only; the apps are on the line below.
+      var when = relative(it, nowMin);
+      top.children[2].textContent = when;
+      if (when === "now") top.children[2].style.color = "var(--accent)";
+      if (when === "done") top.children[2].style.color = "var(--text-faint)";
+      if (when === "done") row.style.opacity = "0.5";
 
-      // No band here: today has not happened, and an empty one says nothing.
-      // The second line carries what is actually known in advance.
+      // No band here: a session that has not run says nothing with one. The
+      // second line carries what is actually known in advance.
       row.children[1].textContent = duration(it) + " min  \u00b7  " +
-        (it.lead === 0 ? "no warning" : spoken(it.lead) + " before");
+        (it.lead === 0 ? "no warning" : spoken(it.lead) + " before") +
+        "  \u00b7  " + it.apps.length + " away";
       list.appendChild(row);
     });
 
-    document.getElementById("day-count").textContent =
-      intentions.length + (intentions.length === 1 ? " intention" : " intentions");
+    document.getElementById("day-count").textContent = todays.length
+      ? todays.length + (todays.length === 1 ? " intention" : " intentions")
+      : "nothing today";
 
     var past = document.getElementById("main-nights");
     past.textContent = "";
-    intentions.slice().sort(byStart).forEach(function (it) {
+    todays.slice().sort(byStart).forEach(function (it) {
       var total = duration(it);
       var mins = minutesFrom(YESTERDAY[it.id] || [], total);
       var kept = mins.filter(Boolean).length;
@@ -1061,6 +1083,7 @@
   // ---- screens ------------------------------------------------------------
 
   function show(name) {
+    moved = Date.now();
     document.querySelectorAll(".screen").forEach(function (s) {
       if (s.dataset.screen === name) s.setAttribute("data-active", "");
       else s.removeAttribute("data-active");
@@ -1300,15 +1323,21 @@
     updateReminder();
   }
 
-  // ---- the clock ----------------------------------------------------------
+  // ---- the real clock -----------------------------------------------------
   //
   // The app is driven by the time of day: a reminder lands before a session, a
-  // shield stands while one runs, a summary follows it. Moving the clock makes
-  // those happen, rather than reaching them from a menu that would not exist
-  // on a phone.
+  // shield stands while one runs, a summary follows it. So it reads the actual
+  // clock and shows whichever of those is true now. Set a session to start in
+  // two minutes and the reminder arrives on its own.
 
-  var now = 380;
+  var DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var moment = null;
+  var moved = 0;          // when the person last navigated by hand
+
+  function rightNow() {
+    var d = new Date();
+    return { minutes: d.getHours() * 60 + d.getMinutes(), weekday: d.getDay(), date: d };
+  }
 
   function within(start, length, t) {
     for (var k = -1; k <= 1; k++) {
@@ -1318,31 +1347,37 @@
     return false;
   }
 
-  function runningAt(t) {
+  function onToday(it, weekday) {
+    // Sunday is 0 in JavaScript; the form counts Monday as 1.
+    return it.days.indexOf(weekday === 0 ? 7 : weekday) !== -1;
+  }
+
+  function runningAt(t, weekday) {
     return intentions.filter(function (it) {
-      return within(it.start, duration(it), t);
+      return onToday(it, weekday) && within(it.start, duration(it), t);
     })[0] || null;
   }
 
-  function warningAt(t) {
+  function warningAt(t, weekday) {
     return intentions.filter(function (it) {
-      return it.lead > 0 && within(it.start - it.lead, it.lead, t);
+      return onToday(it, weekday) && it.lead > 0 && within(it.start - it.lead, it.lead, t);
     })[0] || null;
   }
 
-  // A session just finished: show the summary for a few minutes afterwards.
-  function justEndedAt(t) {
+  function justEndedAt(t, weekday) {
     return intentions.filter(function (it) {
-      return within(it.start + duration(it), 10, t);
+      return onToday(it, weekday) && within(it.start + duration(it), 10, t);
     })[0] || null;
   }
 
-  function clockMoved() {
-    document.getElementById("now-out").textContent = clock(now);
+  function tickClock() {
+    var at = rightNow();
+    document.getElementById("status-time").textContent = clock(at.minutes);
+    document.getElementById("day-name").textContent = DAYS_OF_WEEK[at.weekday];
 
-    var running = runningAt(now);
-    var warning = warningAt(now);
-    var ended = justEndedAt(now);
+    var running = runningAt(at.minutes, at.weekday);
+    var warning = warningAt(at.minutes, at.weekday);
+    var ended = justEndedAt(at.minutes, at.weekday);
     var place, who;
 
     if (running) { place = "window"; who = running; }
@@ -1351,16 +1386,23 @@
     else { place = "main"; who = null; }
 
     var mark = place + ":" + (who ? who.id : "-");
-    var sameMoment = mark === moment;
+    var changed = mark !== moment;
     moment = mark;
 
-    if (who) { selected = who.id; }
+    paintDay(at.minutes, at.weekday);
 
-    // Scrubbing within a session moves it along, so the band fills as the
-    // clock does -- unless the session is being run by hand, which owns it.
+    // Don't yank the screen out from under someone who is editing. A new
+    // moment interrupts; the same one carries on quietly.
+    var browsing = Date.now() - moved < 60000;
+    if (!changed && !running) return;
+    if (browsing && !changed) return;
+
+    if (who) selected = who.id;
+
     if (place === "window") {
       if (!hour.timer) {
-        var through = Math.max(0, Math.min(duration(who), ((now - who.start) % DAY + DAY) % DAY));
+        var through = Math.max(0, Math.min(duration(who),
+          ((at.minutes - who.start) % DAY + DAY) % DAY));
         hour = {
           elapsed: through,
           present: new Array(through).fill(hour.reaching ? false : true),
@@ -1369,16 +1411,13 @@
         };
       }
       repaint();
-      if (!sameMoment) show("window"); else paintHour();
+      if (changed && !browsing) show("window"); else paintHour();
       return;
     }
 
-    if (sameMoment) { repaint(); return; }
+    if (browsing) return;
 
     if (place === "close") {
-      // Nothing recorded the session the clock skipped over, so take it as
-      // having run its course: a summary of an unobserved session should not
-      // read as a failure.
       if (!hour.present.length || hour.elapsed < duration(who)) {
         hour = {
           elapsed: duration(who),
@@ -1397,11 +1436,6 @@
   }
 
   // ---- controls -----------------------------------------------------------
-
-  document.getElementById("now").addEventListener("input", function () {
-    now = Number(this.value);
-    clockMoved();
-  });
 
 
   document.getElementById("day-list").addEventListener("click", function (e) {
@@ -1459,7 +1493,9 @@
 
   resetHour();
   repaint();
-  clockMoved();
+  moved = 0;
+  tickClock();
+  setInterval(tickClock, 10000);
   band(document.getElementById("close-band"),
        minutesFrom([[0, 30], [32, duration(current())]], duration(current())),
        duration(current()));
