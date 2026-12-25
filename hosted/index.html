@@ -1,0 +1,2020 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus — prototype</title>
+<meta name="claude:search" content="An interactive prototype of a mobile focus app, shown at phone size. You set activities for the day — each with its own start and end time, days of the week, how far ahead to be reminded, and which apps to put away — and the app reminds you beforehand, holds those apps back while the session runs, and scores how it went. Includes a day view, an edit form, a lock-screen reminder, a blocked-app shield, a session summary and a history screen with per-weekday patterns.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --ground: #17150F;
+    --ground-deep: #0E0D0A;
+    --surface: #211E17;
+    --surface-lock: #1C1A14;
+    --rule: #2C2820;
+    --border: #3A352A;
+    --text: #F2EEE4;
+    --text-secondary: #C8C2B4;
+    --text-muted: #8C8577;
+    --text-dim: #6E6859;
+    --text-faint: #55503F;
+    --accent: #E8A33D;
+    --sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: #0A0907;
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The page is the app. On a phone it fills the screen; on a desktop it sits
+     in the middle at the size it would really be. */
+  .shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 28px 16px;
+  }
+
+  @media (max-width: 430px) {
+    .shell { padding: 0; gap: 0; justify-content: flex-start; }
+  }
+
+  /* ---- the rig around the phone stays quiet: the screen is the subject ---- */
+
+  .panel { position: sticky; top: 40px; }
+
+  .panel h1 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+
+  .panel .sub {
+    margin: 0 0 28px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-dim);
+  }
+
+  fieldset {
+    border: none;
+    border-top: 1px solid var(--rule);
+    margin: 0 0 22px;
+    padding: 18px 0 0;
+  }
+
+  legend {
+    padding: 0 10px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+
+  .field > label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* An input the current coefficients ignore. Shown, not hidden: the point is
+     that a fresh install weighs location and nothing else. */
+  .field[data-inert] { opacity: 0.45; }
+
+  .field[data-inert] > label::after,
+  .field[data-inert] > .check::after {
+    content: " · inert";
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .inert-note {
+    margin: 2px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-faint);
+  }
+
+  .inert-note:empty { display: none; }
+
+  /* The browser default is a white square, which shouts on this palette. */
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  input[type="checkbox"]:checked {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 4px;
+    height: 8px;
+    border: solid var(--ground);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+  }
+
+  input[type="checkbox"]:focus-visible,
+  .segmented button:focus-visible,
+  .rail button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .segmented { display: flex; gap: 5px; }
+
+  .segmented button {
+    flex: 1 1 0;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .segmented button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: rgba(232, 163, 61, 0.14);
+    color: var(--accent);
+  }
+
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+  .readout {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 9px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .check input { accent-color: var(--accent); }
+
+  /* ---- what the model said ---- */
+
+  .verdict { border-top: 1px solid var(--rule); padding-top: 18px; }
+
+  .verdict .p {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    margin-bottom: 10px;
+  }
+
+  .verdict .p span:first-child {
+    font-family: var(--mono);
+    font-size: 36px;
+    font-weight: 300;
+    letter-spacing: -1.5px;
+    line-height: 1;
+  }
+
+  .verdict .p span:last-child { font-size: 13px; color: var(--text-dim); }
+
+  .verdict .what { font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+
+  .verdict .note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-faint);
+  }
+
+  /* ---- the phone ---- */
+
+  .stage { display: flex; flex-direction: column; gap: 14px; }
+
+  .rail { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .rail button {
+    height: 26px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--sans);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .rail button:hover { color: var(--text-secondary); }
+
+  .rail button[aria-pressed="true"] { background: var(--surface); color: var(--text); }
+
+  .rail-note {
+    max-width: 390px;
+    margin: -4px 0 2px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--text-faint);
+  }
+
+  .rail .group {
+    align-self: center;
+    margin: 0 2px 0 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    color: var(--text-faint);
+  }
+
+  .rail .group:first-child { margin-left: 0; }
+
+  .phone {
+    width: 390px;
+    height: 844px;
+    max-width: 100%;
+    border-radius: 44px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    position: relative;
+    background: var(--ground);
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 430px) {
+    .phone {
+      width: 100%;
+      height: auto;
+      min-height: calc(100vh - 44px);
+      border: none;
+      border-radius: 0;
+    }
+  }
+
+  /* The real time, where a phone puts it. */
+  .status {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .status span { font-size: 13px; font-weight: 500; color: var(--text); }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    background: var(--ground);
+    color: var(--text);
+    padding: 44px 24px 26px;
+  }
+
+  .screen[data-active] { display: flex; }
+
+  .screen { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  .screen.lock { background: var(--ground-deep); padding: 80px 16px 34px; }
+
+  .caption {
+    max-width: 390px;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--text-faint);
+  }
+
+  /* ---- shared screen pieces ---- */
+
+  .band { display: flex; align-items: stretch; }
+  .band span { flex: 1 1 0; background: var(--rule); }
+  .band span[data-lit] { background: var(--accent); }
+
+  .band-scale {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .rule { height: 1px; background: var(--rule); }
+
+  .grow { flex-grow: 1; }
+
+  .screen h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.4px; }
+  .screen h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--text-muted); }
+
+  .segmented { display: flex; }
+
+  .segmented button {
+    flex: 1 1 0;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .segmented button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: rgba(232, 163, 61, 0.14);
+    color: var(--accent);
+  }
+
+  .segmented.ampm button { height: 30px; }
+
+  .screen button, .screen a.btn {
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 50px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-size: 15px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .screen button.primary {
+    border: none;
+    background: var(--accent);
+    color: var(--ground);
+    font-weight: 600;
+  }
+
+  .screen button.quiet { border-color: var(--rule); color: var(--text-dim); }
+
+  .tabs { display: flex; gap: 26px; justify-content: center; }
+
+  .tabs button {
+    height: auto;
+    border: none;
+    background: none;
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+
+  .tabs button[aria-pressed="true"] { color: var(--text); }
+
+  .mono { font-family: var(--mono); }
+
+  /* A day's activities, stacked. The row is the whole hit target: tapping one
+     opens it, the same way tapping a calendar entry does. */
+  .screen .slot {
+    display: grid;
+    grid-template-columns: 68px 1fr;   /* the time, then the rest */
+    column-gap: 11px;
+    row-gap: 6px;
+    align-items: baseline;
+    padding: 14px 12px;
+    margin: 0 -12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    height: auto;
+    width: calc(100% + 24px);
+  }
+
+  .screen .slot[aria-current="true"] { background: var(--surface); }
+
+  .screen .slot .top { display: flex; align-items: baseline; gap: 11px; width: 100%; }
+
+  /* Two rows: the time shares the first with the name, so their baselines
+     meet; the second line hangs under the name in the same column. */
+  .screen .slot .when { grid-column: 1; grid-row: 1; }
+  .screen .slot .top  { grid-column: 2; grid-row: 1; min-width: 0; }
+  .screen .slot .sub  { grid-column: 2; grid-row: 2; }
+
+  .screen .slot .when {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .screen .slot .what { font-size: 16px; color: var(--text); flex-grow: 1; }
+  .screen .slot .away { font-size: 12px; color: var(--text-dim); }
+  .screen .slot .sub {
+    line-height: 1.4;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  /* Says what a gap in a bar means, and only when there is one. */
+  .key {
+    margin: 2px 0 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-faint);
+  }
+
+  .key:empty { display: none; }
+
+  /* A past session: a line you can open to read what the bar is saying. */
+  .screen .session {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: calc(100% + 20px);
+    margin: 0 -10px;
+    padding: 7px 10px;
+    height: auto;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .screen .session[aria-expanded="true"] { background: var(--surface); }
+
+  .screen .session .line { display: flex; align-items: center; gap: 12px; width: 100%; }
+
+  .screen .session .date {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 46px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .screen .session .bar { flex-grow: 1; height: 14px; }
+
+  .screen .session .pct {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    width: 38px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .screen .session .said {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    padding-left: 58px;
+  }
+
+  .screen .session .said:empty { display: none; }
+
+  .night { display: flex; align-items: center; gap: 12px; }
+
+  .night .date {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 20px;
+    flex-shrink: 0;
+  }
+
+  .night .count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 32px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ---- the lock screen notifications ---- */
+
+  .clock { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .clock .day { margin: 0; font-size: 14px; color: var(--text-muted); }
+
+  .clock .time {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 72px;
+    font-weight: 300;
+    letter-spacing: -3px;
+    line-height: 1.05;
+  }
+
+  .notification {
+    background: var(--surface-lock);
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .notification .head { display: flex; align-items: center; gap: 9px; }
+
+  .notification .icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .notification .app {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    flex-grow: 1;
+  }
+
+  .notification .when { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .notification .title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+  .notification .body { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
+
+  .notification .actions { display: flex; gap: 9px; margin-top: 6px; }
+
+  .notification .actions button {
+    flex: 1 1 0;
+    height: 44px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+  }
+
+  .notification .actions .yes { background: var(--accent); color: var(--ground); font-weight: 600; }
+  .notification .actions .no { background: var(--rule); color: var(--text); font-weight: 500; }
+
+  .decoy {
+    margin-top: 12px;
+    background: #15140F;
+    border-radius: 18px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .decoy .icon { width: 18px; height: 18px; border-radius: 5px; background: var(--border); flex-shrink: 0; }
+  .decoy .what { font-size: 14px; color: var(--text-dim); flex-grow: 1; }
+  .decoy .when { font-family: var(--mono); font-size: 12px; color: var(--text-faint); }
+
+  .footnote {
+    margin: 28px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+    color: var(--text-faint);
+  }
+
+  .unbuildable {
+    margin: 0;
+    padding: 11px 13px;
+    border-left: 2px solid var(--accent);
+    background: rgba(232, 163, 61, 0.06);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body data-window-minutes="60">
+
+<div class="shell">
+  <div class="phone">
+
+      <div class="status"><span class="mono" id="status-time">--:--</span></div>
+
+      <!-- ------------------------- Today ------------------------- -->
+      <section class="screen" data-screen="main" data-active style="gap: 22px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h1 id="day-name">Today</h1>
+          <span id="day-count" style="font-size: 14px; color: var(--text-muted)"></span>
+        </div>
+
+        <div id="day-list" style="display: flex; flex-direction: column; gap: 10px"></div>
+
+        <div class="rule"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <h2>Yesterday</h2>
+          <div id="main-nights" style="display: flex; flex-direction: column; gap: 10px"></div>
+          <p class="key" id="nights-key"></p>
+        </div>
+
+        <div class="grow"></div>
+
+        <button type="button" data-goto="declare">Add an activity</button>
+
+        <div class="tabs">
+          <button type="button" data-goto="main" aria-pressed="true">Today</button>
+          <button type="button" data-goto="history" aria-pressed="false">History</button>
+        </div>
+      </section>
+
+
+      <!-- ------------------------ Declare ------------------------ -->
+      <section class="screen" data-screen="declare" style="gap: 24px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <button type="button" data-goto="main" aria-label="Back to today"
+                  style="width: 44px; height: 44px; margin-left: -12px; border: none; color: var(--text-muted)">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 3.5L5.5 9l5.5 5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <h1 id="declare-title" style="font-size: 22px; letter-spacing: -0.2px">New activity</h1>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label for="what-field" style="font-size: 14px; color: var(--text-muted)">What you mean to do</label>
+          <input id="what-field" type="text" value="Writing"
+                 style="font-family: inherit; font-size: 18px; color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px 0; width: 100%">
+        </div>
+
+        <div style="display: flex; gap: 20px">
+          <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
+            <label for="from-field" style="font-size: 14px; color: var(--text-muted)">From</label>
+            <input id="from-field" type="text" value="7:00" class="mono" inputmode="numeric"
+                   style="font-size: 18px; color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px 0; width: 100%">
+            <div class="segmented ampm" id="from-ampm" style="gap: 6px">
+              <button type="button" value="AM" aria-pressed="false">AM</button>
+              <button type="button" value="PM" aria-pressed="true">PM</button>
+            </div>
+          </div>
+          <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
+            <label for="to-field" style="font-size: 14px; color: var(--text-muted)">Until</label>
+            <input id="to-field" type="text" value="8:00" class="mono" inputmode="numeric"
+                   style="font-size: 18px; color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px 0; width: 100%">
+            <div class="segmented ampm" id="to-ampm" style="gap: 6px">
+              <button type="button" value="AM" aria-pressed="false">AM</button>
+              <button type="button" value="PM" aria-pressed="true">PM</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 14px; color: var(--text-muted)">On these days</span>
+          <div class="segmented" id="days" data-group="days" style="gap: 6px">
+            <button type="button" value="mon" aria-pressed="true">M</button>
+            <button type="button" value="tue" aria-pressed="true">T</button>
+            <button type="button" value="wed" aria-pressed="true">W</button>
+            <button type="button" value="thu" aria-pressed="true">T</button>
+            <button type="button" value="fri" aria-pressed="true">F</button>
+            <button type="button" value="sat" aria-pressed="false">S</button>
+            <button type="button" value="sun" aria-pressed="false">S</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 14px; color: var(--text-muted)">Tell me beforehand</span>
+          <div class="segmented" id="lead-choices" data-group="lead" style="gap: 6px">
+            <button type="button" value="0" aria-pressed="false">none</button>
+            <button type="button" value="15" aria-pressed="false">15m</button>
+            <button type="button" value="30" aria-pressed="true">30m</button>
+            <button type="button" value="60" aria-pressed="false">1h</button>
+            <button type="button" value="120" aria-pressed="false">2h</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; flex-grow: 1">
+          <span style="font-size: 14px; color: var(--text-muted)">Put away while it runs</span>
+          <div id="declare-apps" style="display: flex; flex-wrap: wrap; gap: 6px"></div>
+          <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: var(--text-dim)">
+            iPhone only. On Android the app still speaks up beforehand, but it can't put anything away.
+          </p>
+        </div>
+
+        <p id="declare-error" style="margin: 0; min-height: 17px; font-size: 13px; line-height: 1.4; color: var(--accent)"></p>
+
+        <button type="button" class="primary" data-goto="main" style="height: 52px">Save</button>
+      </section>
+
+      <!-- ----------------------- The hour ------------------------ -->
+      <section class="screen" data-screen="window">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h1 id="window-title" style="font-size: 20px; font-weight: 500">Writing</h1>
+          <span class="mono" id="window-until" style="font-size: 14px; color: var(--text-muted)">until 8:00 PM</span>
+        </div>
+
+        <div class="grow"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div class="band" id="window-band" style="height: 184px; gap: 2px"></div>
+          <div class="band-scale"><span id="window-from">7:00 PM</span><span>now</span><span id="window-to">8:00 PM</span></div>
+        </div>
+
+        <div style="display: flex; align-items: baseline; gap: 10px; padding-top: 30px">
+          <span class="mono" id="window-left" style="font-size: 54px; letter-spacing: -2px; line-height: 1">38</span>
+          <span style="font-size: 16px; color: var(--text-muted)">minutes left</span>
+        </div>
+
+        <div class="grow"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div class="rule"></div>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <span style="font-size: 14px; color: var(--text-dim); flex-grow: 1" id="window-apps">Instagram, X and Mail are away</span>
+            <span class="mono" id="window-back" style="font-size: 13px; color: var(--text-dim)">8:00 PM</span>
+          </div>
+          <p style="margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-muted)">
+            Nothing is being counted or scored. Close this and get on with it.
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 20px">
+          <button type="button" class="quiet" id="run-hour" style="height: 48px; flex: 1 1 0; font-size: 14px">Run the session</button>
+          <button type="button" class="quiet" id="step-away" style="height: 48px; flex: 1 1 0; font-size: 14px">Reach for one</button>
+        </div>
+
+        <button type="button" class="quiet" id="end-early" style="height: 48px; margin-top: 10px; font-size: 14px">End it early</button>
+      </section>
+
+      <!-- ------------------------- Close -------------------------- -->
+      <section class="screen" data-screen="close" style="gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span class="mono" id="close-at" style="font-size: 13px; color: var(--text-muted)">8:00 PM</span>
+          <h1 id="close-title">The hour held</h1>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 11px">
+          <div class="band" id="close-band" style="height: 78px; gap: 1.5px"></div>
+          <span id="close-line" style="font-size: 14px; color: var(--text-muted)">Nothing you put away was opened.</span>
+          <div style="display: flex; align-items: baseline; gap: 8px">
+            <span class="mono" id="close-kept" style="font-size: 28px; color: var(--accent)">97%</span>
+            <span class="mono" id="close-total" style="font-size: 15px; color: var(--text-dim)">58 of 60 minutes</span>
+          </div>
+        </div>
+
+        <div class="rule"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h2 id="close-asks" style="font-size: 18px; color: var(--text)">Did the writing happen?</h2>
+            <p style="margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-muted)">
+              The phone can tell you left the apps alone. It can't tell whether you did the thing.
+            </p>
+          </div>
+          <div style="display: flex; gap: 10px">
+            <button type="button" style="flex: 1 1 0; height: 46px">It did</button>
+            <button type="button" style="flex: 1 1 0; height: 46px">It didn't</button>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-dim)">
+            Asked for your first ten hours only, to check that what the app measures matches what you care about. Then it stops asking.
+          </p>
+        </div>
+
+        <div class="grow"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <div class="rule"></div>
+          <p style="margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-muted)">
+            Next is Thursday at seven. Those have been going badly, so expect to hear something beforehand.
+          </p>
+          <button type="button" data-goto="main" style="height: 48px">Done</button>
+        </div>
+      </section>
+
+      <!-- ------------------------ History ------------------------- -->
+      <section class="screen" data-screen="history" style="gap: 18px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h1 id="history-title" style="font-size: 28px">Writing</h1>
+          <span id="history-rate" style="font-size: 14px; color: var(--text-muted)"></span>
+        </div>
+
+        <div class="segmented" id="history-pick" style="gap: 6px"></div>
+
+        <div id="history-nights" style="display: flex; flex-direction: column; gap: 2px"></div>
+        <p class="key" id="history-key"></p>
+
+        <div class="rule"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="font-size: 15px">What seems to matter</h2>
+          <div id="history-patterns" style="display: flex; flex-direction: column; gap: 11px"></div>
+          <p class="key" id="history-thin"></p>
+        </div>
+
+        <div class="grow"></div>
+
+        <div id="history-suggestion" style="display: flex; flex-direction: column; gap: 14px"></div>
+
+        <div class="tabs">
+          <button type="button" data-goto="main" aria-pressed="false">Today</button>
+          <button type="button" data-goto="history" aria-pressed="true">History</button>
+        </div>
+      </section>
+
+      <!-- ------------------------- Nudge -------------------------- -->
+      <section class="screen lock" data-screen="nudge">
+        <div class="clock">
+          <p class="day" id="nudge-day">Wednesday</p>
+          <p class="time" id="nudge-clock">6:40 PM</p>
+        </div>
+
+        <div class="grow"></div>
+
+        <div class="notification">
+          <div class="head">
+            <span class="icon"></span>
+            <span class="app">Focus</span>
+            <span class="when" id="nudge-when">now</span>
+          </div>
+          <p class="title" id="nudge-title">Writing at seven</p>
+          <p class="body" id="nudge-body">Half an hour. Instagram, X and Mail go away when it starts.</p>
+        </div>
+
+        <div class="decoy">
+          <span class="icon"></span>
+          <span class="what">Weather — light rain until 9 PM</span>
+          <span class="when">21m</span>
+        </div>
+
+        <p class="footnote" id="nudge-foot">
+          One notification, at the distance you asked for.<br>
+          Nothing is being guessed about your evening.
+        </p>
+      </section>
+
+      <!-- ------------------------- Shield ------------------------- -->
+      <section class="screen lock" data-screen="shield" style="justify-content: center; gap: 30px; padding: 44px 28px 34px">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <h1 id="shield-app" style="font-size: 28px">Instagram is away</h1>
+          <p id="shield-back" style="margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-muted)">You asked for it back at eight.</p>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div class="band" id="shield-band" style="height: 56px; gap: 2px"></div>
+          <div class="band-scale">
+            <span id="shield-kept">22 minutes kept</span>
+            <span id="shield-left">38 to go</span>
+          </div>
+        </div>
+
+        <p class="unbuildable">
+          The band and this layout can't be built. A Screen Time shield takes a
+          title, a subtitle, an icon and two button labels — nothing else. What
+          ships is the two lines above.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button type="button" class="primary">Alright</button>
+          <button type="button" class="quiet">Open it anyway</button>
+        </div>
+      </section>
+
+    </div>
+
+  </div>
+</div><script>
+(function () {
+  "use strict";
+
+  var WINDOW_MINUTES = parseInt(document.body.dataset.windowMinutes, 10) || 60;
+
+  // ---- state the whole rig reads from ------------------------------------
+
+  // A day is several activities, each with its own window, its own lead time
+  // and its own set of apps. Nothing here is inferred: every field was typed.
+  var intentions = [
+    { id: "yoga", name: "Yoga", start: 7 * 60, end: 7 * 60 + 45, lead: 15,
+      apps: ["Instagram", "X", "Mail", "Slack"], days: [1, 2, 3, 4, 5] },
+    { id: "gym", name: "Gym", start: 18 * 60, end: 19 * 60 + 30, lead: 30,
+      apps: ["Slack", "Mail"], days: [1, 3, 5] },
+    { id: "writing", name: "Writing", start: 21 * 60, end: 22 * 60, lead: 45,
+      apps: ["Instagram", "X", "Mail"], days: [1, 2, 3, 4, 5] }
+  ];
+
+  var selected = "writing";
+  var bypassed = false;
+
+  function current() {
+    return intentions.filter(function (i) { return i.id === selected; })[0] || intentions[0];
+  }
+
+  // A session may run past midnight -- reading from eleven to half twelve is
+  // an ordinary thing to want -- so the day is a circle, not a line.
+  var DAY = 1440;
+
+  function duration(intention) {
+    return Math.max(1, ((intention.end - intention.start) % DAY + DAY) % DAY);
+  }
+
+  // What yesterday's sessions came to. Illustrative history, not a decision.
+  var YESTERDAY = {
+    yoga: [[0, 45]],
+    gym: [[0, 52], [58, 90]],
+    writing: [[0, 31], [33, 60]]
+  };
+
+  // ---- sample history -----------------------------------------------------
+  //
+  // Four weeks of sessions, generated from a fixed seed so the screen reads
+  // the same on every reload. Real records would come from the phone; the
+  // shape is what matters here -- enough of them, over enough weekdays, for a
+  // pattern to be worth showing at all.
+
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function seeded(seed) {
+    var state = (seed * 2654435761) % 2147483648;
+    var next = function () {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state / 2147483648;
+    };
+    for (var warm = 0; warm < 20; warm++) next();   // the first draws are poor
+    return next;
+  }
+
+  // How likely each activity is to hold, and what makes it wobble.
+  var TENDENCY = {
+    yoga:    { base: 0.92, bad: [], leadWas: 15 },
+    gym:     { base: 0.85, bad: [], leadWas: 30 },
+    // Thursdays have not been working, and the warning used to be shorter.
+    writing: { base: 0.88, bad: [4], leadWas: 15 }
+  };
+
+  function buildHistory(it) {
+    var how = TENDENCY[it.id] || { base: 0.85, bad: [], leadWas: it.lead };
+    var roll = seeded(it.id.length * 7919 + 13);
+    var out = [];
+    var total = duration(it);
+    var today = rightNow().date;
+
+    // Walk back four weeks, keeping the days this activity is actually set for.
+    for (var back = 28; back >= 1; back--) {
+      var when = new Date(today.getTime() - back * 86400000);
+      var weekday = when.getDay() === 0 ? 7 : when.getDay();
+      if (it.days.indexOf(weekday) === -1) continue;
+
+      // The lead time changed a fortnight ago, which is the comparison worth
+      // making: did telling yourself earlier help?
+      var lead = back > 14 ? how.leadWas : it.lead;
+      var chance = how.base + (lead >= 30 ? 0.06 : -0.12);
+      if (how.bad.indexOf(weekday) !== -1) chance -= 0.6;
+
+      var held = roll() < chance;
+      var bypassed = !held && roll() < 0.2;
+
+      // A held session may still have a minute or two of slipping; a broken
+      // one spent most of itself somewhere else.
+      var lit;
+      if (held) {
+        var slip = roll() < 0.45 ? Math.max(1, Math.round(roll() * 4)) : 0;
+        if (!slip) {
+          lit = [[0, total]];
+        } else {
+          var at = Math.round(total * (0.3 + roll() * 0.4));
+          lit = [[0, at], [Math.min(at + slip, total), total]];
+        }
+      } else if (bypassed) {
+        lit = [[0, Math.round(total * (0.2 + roll() * 0.3))]];
+      } else {
+        var gone = Math.round(total * (0.35 + roll() * 0.3));
+        lit = [[0, Math.round((total - gone) / 2)], [Math.round((total - gone) / 2) + gone, total]];
+      }
+
+      out.push({
+        label: when.getDate() + " " + MONTHS[when.getMonth()],
+        weekday: weekday,
+        total: total,
+        lead: lead,
+        bypassed: bypassed,
+        lit: lit
+      });
+    }
+    return out;
+  }
+
+  var DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday",
+                   "Friday", "Saturday", "Sunday"];
+
+  function kept(session) {
+    return minutesFrom(session.lit, session.total).filter(Boolean).length;
+  }
+
+  // The same rule the scorer uses: four fifths of the session, and the shield
+  // not pushed past.
+  function heldSession(session) {
+    return !session.bypassed && kept(session) / session.total >= 0.8;
+  }
+
+  // The hour as it is lived: one entry a minute, true for every minute you
+  // left the put-away apps alone. This is what the band draws and the scorer
+  // scores. Without location there is nothing else to record.
+  // Opens twenty-two minutes in, as the design draws it. The window screen and
+  // the shield both read from here, so they can never disagree.
+  var OPENS_AT = 22;
+  var hour = {
+    elapsed: OPENS_AT,
+    present: new Array(OPENS_AT).fill(true),
+    reaching: false,
+    timer: null
+  };
+
+  function resetHour() {
+    var opens = Math.min(OPENS_AT, duration(current()));
+    hour = {
+      elapsed: opens,
+      present: new Array(opens).fill(true),
+      reaching: false,
+      timer: hour && hour.timer ? hour.timer : null
+    };
+  }
+
+
+
+  // ---- the completion rule ------------------------------------------------
+  //
+  // A port of classify_session from tools/reference/focus_reference.py, so this
+  // page needs no server. tools/reference/check_hosted.py asserts the two agree
+  // across generated cases; do not change one without the other.
+
+  var HELD_FRACTION_THRESHOLD = 0.8;
+  var MIN_USABLE_FRACTION = 0.5;
+  var ARRIVAL_GRACE_MINUTES = 10;
+
+  function classifySession(samples, shieldBypassed, windowMinutes) {
+    var inWindow = samples.filter(function (s) {
+      return s.offset >= 0 && s.offset < windowMinutes;
+    });
+    var usable = inWindow.filter(function (s) { return !s.unknown; });
+
+    if (!inWindow.length || usable.length / inWindow.length < MIN_USABLE_FRACTION) {
+      return { outcome: "indeterminate", heldFraction: 0.0, kept: 0, usable: usable.length };
+    }
+
+    var early = usable.filter(function (s) { return s.offset < ARRIVAL_GRACE_MINUTES; });
+    if (early.length && !early.some(function (s) { return s.atPlace; })) {
+      return { outcome: "missed", heldFraction: 0.0, kept: 0, usable: usable.length };
+    }
+
+    var kept = usable.filter(function (s) { return s.atPlace && !s.shieldedApp; });
+    var heldFraction = kept.length / usable.length;
+
+    var outcome = (shieldBypassed || heldFraction < HELD_FRACTION_THRESHOLD) ? "broken" : "held";
+    return { outcome: outcome, heldFraction: heldFraction, kept: kept.length, usable: usable.length };
+  }
+
+  // Exposed so the check script can drive it from outside the page.
+  window.__classifySession = classifySession;
+
+  // ---- small helpers ------------------------------------------------------
+
+  function band(el, lit, total) {
+    if (el.childElementCount !== total) {
+      el.textContent = "";
+      for (var i = 0; i < total; i++) el.appendChild(document.createElement("span"));
+    }
+    for (var j = 0; j < total; j++) {
+      if (lit[j]) el.children[j].setAttribute("data-lit", "");
+      else el.children[j].removeAttribute("data-lit");
+    }
+  }
+
+  // A finished session is one gradient with hard stops rather than a tick per
+  // minute: at ten or sixteen pixels tall the ticks would be sub-pixel, and the
+  // row stays a single thing to tap.
+  function gradient(minutes, total) {
+    var lit = "#E8A33D", unlit = "#2C2820";
+    function pct(m) { return (m / total) * 100; }
+
+    var ranges = [], start = null;
+    for (var i = 0; i <= minutes.length; i++) {
+      var on = i < minutes.length && minutes[i];
+      if (on && start === null) start = i;
+      if (!on && start !== null) { ranges.push([start, i]); start = null; }
+    }
+    if (!ranges.length) return unlit;
+
+    var stops = [], at = 0;
+    ranges.forEach(function (r) {
+      if (r[0] > at) stops.push(unlit + " " + pct(at) + "% " + pct(r[0]) + "%");
+      stops.push(lit + " " + pct(r[0]) + "% " + pct(r[1]) + "%");
+      at = r[1];
+    });
+    if (at < total) stops.push(unlit + " " + pct(at) + "% 100%");
+    return "linear-gradient(90deg, " + stops.join(", ") + ")";
+  }
+
+  function minutesFrom(ranges, total) {
+    var out = new Array(total).fill(false);
+    ranges.forEach(function (r) {
+      for (var i = r[0]; i < Math.min(r[1], total); i++) out[i] = true;
+    });
+    return out;
+  }
+
+  function clock(minuteOfDay) {
+    var m = ((minuteOfDay % 1440) + 1440) % 1440;
+    var h = Math.floor(m / 60), mm = m % 60;
+    var suffix = h < 12 ? "AM" : "PM";
+    var shown = h % 12;
+    if (shown === 0) shown = 12;
+    return shown + ":" + (mm < 10 ? "0" : "") + mm + " " + suffix;
+  }
+
+  // A field carries the hour and minute; its AM/PM sits beside it as a pair of
+  // buttons, so the half of the day is chosen rather than spelled.
+  function halfOfDay(which) {
+    var on = document.querySelector("#" + which + "-ampm button[aria-pressed='true']");
+    return on ? on.value : "AM";
+  }
+
+  function setHalfOfDay(which, value) {
+    document.querySelectorAll("#" + which + "-ampm button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.value === value));
+    });
+  }
+
+  // Reads the pair. Typing a 24-hour time still works and moves the buttons to
+  // match, because someone will type 19:30 out of habit.
+  function fieldTime(which) {
+    var text = document.getElementById(which + "-field").value;
+    var m = /^\s*(\d{1,2})\s*[:.]?\s*(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(text || "");
+    if (!m) return null;
+
+    var h = Number(m[1]), mm = Number(m[2]);
+    if (mm > 59) return null;
+
+    var typed = (m[3] || "").toLowerCase().replace(/\./g, "");
+    if (typed) {
+      if (h < 1 || h > 12) return null;
+      setHalfOfDay(which, typed.toUpperCase());
+    } else if (h > 12) {
+      if (h > 23) return null;
+      setHalfOfDay(which, "PM");
+      h -= 12;
+      if (h === 0) h = 12;
+    } else if (h === 0) {
+      setHalfOfDay(which, "AM");
+      h = 12;
+    } else if (h === 12 && !typed) {
+      // leave the buttons as they are: noon and midnight are the user's call
+    }
+
+    var half = typed ? typed.toUpperCase() : halfOfDay(which);
+    var hour = h % 12;
+    if (half === "PM") hour += 12;
+    return hour * 60 + mm;
+  }
+
+  function parseClock(text) {
+    var m = /^\s*(\d{1,2})\s*[:.]\s*(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(text || "");
+    if (!m) return null;
+
+    var h = Number(m[1]), mm = Number(m[2]);
+    if (mm > 59) return null;
+
+    var suffix = (m[3] || "").toLowerCase().replace(/\./g, "");
+    if (suffix) {
+      if (h < 1 || h > 12) return null;
+      if (h === 12) h = 0;
+      if (suffix === "pm") h += 12;
+    } else if (h > 23) {
+      return null;
+    }
+    return h * 60 + mm;
+  }
+
+  function spoken(mins) {
+    if (mins === 0) return "when it starts";
+    if (mins < 60) return mins + " minutes";
+    if (mins === 60) return "an hour";
+    if (mins === 120) return "two hours";
+    return (mins / 60) + " hours";
+  }
+
+  // ---- the day --------------------------------------------------------
+
+  function byStart(a, b) { return a.start - b.start; }
+
+  // Screen Time drops the earlier of two overlapping schedules, so a collision
+  // has to be refused here rather than discovered on the phone. Adjacent
+  // windows misbehave too, hence the gap.
+  var MIN_GAP_MINUTES = 5;
+
+  // Two sessions clash if their spans touch anywhere on that circle, once a
+  // gap is allowed either side. Comparing the shifted copies covers the pair
+  // where one of them has wrapped past midnight.
+  function touches(aStart, aLen, bStart, bLen) {
+    var from = bStart - MIN_GAP_MINUTES, to = bStart + bLen + MIN_GAP_MINUTES;
+    for (var k = -1; k <= 1; k++) {
+      if (aStart < to + k * DAY && from + k * DAY < aStart + aLen) return true;
+    }
+    return false;
+  }
+
+  function collides(candidate) {
+    var clash = null;
+    var mine = duration(candidate);
+    intentions.forEach(function (other) {
+      if (other.id === candidate.id || clash) return;
+      var sharesDay = candidate.days.some(function (d) { return other.days.indexOf(d) !== -1; });
+      if (!sharesDay) return;
+      if (touches(candidate.start, mine, other.start, duration(other))) clash = other;
+    });
+    return clash;
+  }
+
+  // Where a session sits relative to now, within this one day. An overnight
+  // session runs past the end of the day, so its tail belongs to the morning.
+  function relative(it, nowMin) {
+    var length = duration(it);
+    var end = it.start + length;
+
+    if (nowMin >= it.start && nowMin < end) return "now";
+    if (end > DAY && nowMin < end - DAY) return "now";
+    if (end <= DAY && nowMin >= end) return "done";
+
+    var until = it.start - nowMin;
+    if (until <= 0) return "";
+    if (until < 60) return "in " + until + " min";
+
+    var h = Math.floor(until / 60), m = until % 60;
+    return "in " + h + " h" + (m ? " " + m + " min" : "");
+  }
+
+  function paintDay(nowMin, weekday) {
+    if (nowMin === undefined) {
+      var at = rightNow();
+      nowMin = at.minutes;
+      weekday = at.weekday;
+    }
+
+    var list = document.getElementById("day-list");
+    list.textContent = "";
+
+    var todays = intentions.filter(function (it) { return onToday(it, weekday); });
+
+    todays.slice().sort(byStart).forEach(function (it) {
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "slot";
+      // Highlight what is happening now, not whatever was last opened.
+      row.setAttribute("aria-current", String(relative(it, nowMin) === "now"));
+      row.dataset.intention = it.id;
+      row.innerHTML =
+        '<span class="when"></span>' +
+        '<span class="top">' +
+          '<span class="what"></span>' +
+          '<span class="away"></span>' +
+        '</span>' +
+        '<span class="sub"></span>';
+
+      row.children[0].textContent = clock(it.start);
+      var top = row.children[1];
+      top.children[0].textContent = it.name;
+      // The right-hand slot carries timing only; the apps are on the line below.
+      var when = relative(it, nowMin);
+      top.children[1].textContent = when;
+      if (when === "now") top.children[1].style.color = "var(--accent)";
+      if (when === "done") top.children[1].style.color = "var(--text-faint)";
+      if (when === "done") row.style.opacity = "0.5";
+
+      // No band here: a session that has not run says nothing with one. The
+      // second line carries what is actually known in advance.
+      row.children[2].textContent = duration(it) + " min  \u00b7  " +
+        (it.lead === 0 ? "no warning" : spoken(it.lead) + " before") +
+        "  \u00b7  " + it.apps.length +
+        (it.apps.length === 1 ? " app" : " apps");
+      list.appendChild(row);
+    });
+
+    document.getElementById("day-count").textContent = todays.length
+      ? todays.length + (todays.length === 1 ? " activity" : " activities")
+      : "nothing today";
+
+    var past = document.getElementById("main-nights");
+    past.textContent = "";
+    var gaps = false;
+    todays.slice().sort(byStart).forEach(function (it) {
+      var total = duration(it);
+      var mins = minutesFrom(YESTERDAY[it.id] || [], total);
+      var kept = mins.filter(Boolean).length;
+      var row = document.createElement("div");
+      row.className = "night";
+      row.innerHTML =
+        '<span class="date"></span>' +
+        '<span style="flex-grow:1;height:14px"></span>' +
+        '<span class="count"></span>';
+      row.children[0].style.width = "52px";
+      row.children[0].textContent = it.name;
+      row.children[1].style.background = gradient(mins, total);
+      row.children[2].style.width = "38px";
+      row.children[2].textContent = Math.round((kept / total) * 100) + "%";
+      if (kept / total >= 0.8) row.children[2].style.color = "var(--text-muted)";
+      if (kept < total) gaps = true;
+      past.appendChild(row);
+    });
+
+    document.getElementById("nights-key").textContent = gaps
+      ? "Dark means you opened something you'd put away."
+      : "";
+  }
+
+  // ---- history ------------------------------------------------------------
+  //
+  // Everything here is counted from the records. Nothing is asserted that the
+  // numbers underneath do not support, and a pattern with too little behind it
+  // is not shown at all.
+
+  var MIN_OBSERVATIONS = 4;
+  var records = {};
+  var opened = null;
+
+  function group(sessions, by) {
+    var out = {};
+    sessions.forEach(function (session) {
+      var key = by(session);
+      if (!out[key]) out[key] = { held: 0, total: 0 };
+      out[key].total += 1;
+      if (heldSession(session)) out[key].held += 1;
+    });
+    return out;
+  }
+
+  function gapsOf(session) {
+    var mins = minutesFrom(session.lit, session.total);
+    var out = [], from = null;
+    for (var i = 0; i <= mins.length; i++) {
+      var dark = i < mins.length && !mins[i];
+      if (dark && from === null) from = i;
+      if (!dark && from !== null) { out.push([from, i]); from = null; }
+    }
+    return out;
+  }
+
+  // The gaps, in words. This is the thing the bar alone could never say.
+  function inWords(session) {
+    if (session.bypassed) return "You pushed past the shield, which ends it however much was kept.";
+    var gaps = gapsOf(session);
+    if (!gaps.length) return "Nothing you put away was opened.";
+    return gaps.map(function (g) {
+      var long = g[1] - g[0];
+      return long + (long === 1 ? " minute" : " minutes") + " in a put-away app, " +
+             g[0] + " minutes in";
+    }).join("; ") + ".";
+  }
+
+  function paintHistory() {
+    var it = current();
+    if (!records[it.id]) records[it.id] = buildHistory(it);
+    var all = records[it.id];
+
+    document.getElementById("history-title").textContent = it.name;
+
+    // Which activity you are looking at.
+    var pick = document.getElementById("history-pick");
+    pick.textContent = "";
+    intentions.slice().sort(byStart).forEach(function (other) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = other.name;
+      b.dataset.pick = other.id;
+      b.setAttribute("aria-pressed", String(other.id === it.id));
+      pick.appendChild(b);
+    });
+
+    var recent = all.slice(-10);
+    var heldRecent = recent.filter(heldSession).length;
+    document.getElementById("history-rate").textContent =
+      recent.length ? heldRecent + " of the last " + recent.length + " held" : "";
+
+    // ---- the sessions themselves
+    var list = document.getElementById("history-nights");
+    list.textContent = "";
+    var anyGap = false;
+
+    recent.slice().reverse().forEach(function (session, i) {
+      var mins = minutesFrom(session.lit, session.total);
+      var got = kept(session);
+      if (got < session.total) anyGap = true;
+
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "session";
+      row.dataset.session = String(i);
+      row.setAttribute("aria-expanded", String(opened === i));
+      row.innerHTML =
+        '<span class="line">' +
+          '<span class="date"></span>' +
+          '<span class="bar"></span>' +
+          '<span class="pct"></span>' +
+        '</span>' +
+        '<span class="said"></span>';
+
+      var line = row.children[0];
+      line.children[0].textContent = session.label;
+      line.children[1].style.background = gradient(mins, session.total);
+      line.children[2].textContent = Math.round((got / session.total) * 100) + "%";
+      if (!heldSession(session)) line.children[2].style.color = "var(--text-faint)";
+      row.children[1].textContent = opened === i ? inWords(session) : "";
+      list.appendChild(row);
+    });
+
+    document.getElementById("history-key").textContent =
+      anyGap ? "Tap a session to see where the gaps were." : "";
+
+    // ---- what the records actually support
+    var patterns = document.getElementById("history-patterns");
+    patterns.textContent = "";
+    var shown = 0, hidden = 0;
+
+    function add(label, stat) {
+      if (stat.total < MIN_OBSERVATIONS) { hidden += 1; return; }
+      shown += 1;
+      var row = document.createElement("div");
+      row.style.cssText = "display: flex; align-items: baseline; gap: 12px";
+      row.innerHTML = '<span style="font-size: 15px; flex-grow: 1"></span>' +
+                      '<span class="mono" style="font-size: 14px"></span>';
+      row.children[0].textContent = label;
+      row.children[1].textContent = stat.held + "/" + stat.total;
+      row.children[1].style.color =
+        stat.held / stat.total >= 0.7 ? "var(--accent)" : "var(--text-dim)";
+      patterns.appendChild(row);
+    }
+
+    var byDay = group(all, function (x) { return x.weekday; });
+    Object.keys(byDay).sort().forEach(function (d) {
+      add(DAY_NAMES[Number(d)] + "s", byDay[d]);
+    });
+
+    // One lead time on its own says nothing; two can be compared.
+    var byLead = group(all, function (x) { return x.lead; });
+    var leads = Object.keys(byLead).sort(function (a, b) { return Number(a) - Number(b); });
+    if (leads.length > 1) {
+      leads.forEach(function (lead) {
+        add(spoken(Number(lead)) + " of warning", byLead[lead]);
+      });
+    }
+
+    var pushed = all.filter(function (x) { return x.bypassed; }).length;
+    if (pushed) {
+      var row = document.createElement("div");
+      row.style.cssText = "display: flex; align-items: baseline; gap: 12px";
+      row.innerHTML = '<span style="font-size: 15px; flex-grow: 1"></span>' +
+                      '<span class="mono" style="font-size: 14px; color: var(--text-dim)"></span>';
+      row.children[0].textContent = "Pushed past the shield";
+      row.children[1].textContent = pushed + "\u00d7";
+      patterns.appendChild(row);
+      shown += 1;
+    }
+
+    document.getElementById("history-thin").textContent =
+      !shown ? "Nothing yet with " + MIN_OBSERVATIONS + " sessions behind it."
+             : (hidden ? hidden + " more need " + MIN_OBSERVATIONS + " sessions before they mean anything." : "");
+
+    // ---- a suggestion, only where the record is strong enough
+    var box = document.getElementById("history-suggestion");
+    box.textContent = "";
+    var worst = null;
+    Object.keys(byDay).forEach(function (d) {
+      var stat = byDay[d];
+      if (stat.total < MIN_OBSERVATIONS) return;
+      var rate = stat.held / stat.total;
+      if (rate <= 0.4 && (!worst || rate < worst.rate)) {
+        worst = { day: Number(d), rate: rate, stat: stat };
+      }
+    });
+
+    if (worst) {
+      box.innerHTML = '<div class="rule"></div>' +
+        '<p style="margin: 0; font-size: 15px; line-height: 1.55"></p>' +
+        '<div style="display: flex; gap: 10px">' +
+          '<button type="button" class="primary" style="flex: 1 1 0; height: 46px">Drop it</button>' +
+          '<button type="button" class="quiet" style="flex: 1 1 0; height: 46px">Leave it</button>' +
+        '</div>';
+      box.children[1].textContent = DAY_NAMES[worst.day] + "s have held " +
+        worst.stat.held + " of " + worst.stat.total + " at " + clock(it.start) +
+        ". Another time might suit it better.";
+      box.children[2].children[0].textContent = "Drop " + DAY_NAMES[worst.day] + "s";
+    }
+  }
+
+  // ---- screens ------------------------------------------------------------
+
+  function show(name) {
+    moved = Date.now();
+    document.querySelectorAll(".screen").forEach(function (s) {
+      if (s.dataset.screen === name) s.setAttribute("data-active", "");
+      else s.removeAttribute("data-active");
+    });
+    if (name === "window") paintHour();
+  }
+
+  document.addEventListener("click", function (e) {
+    var goto = e.target.closest("[data-goto]");
+    if (goto) { show(goto.dataset.goto); }
+  });
+
+  // ---- the running session ------------------------------------------------
+
+  function paintHour() {
+    var it = current(), total = duration(it);
+    var present = hour.present.slice();
+    while (present.length < total) present.push(false);
+    present.length = total;
+
+    band(document.getElementById("window-band"), present, total);
+    document.getElementById("window-left").textContent = Math.max(0, total - hour.elapsed);
+    document.getElementById("step-away").textContent = hour.reaching ? "Put it down" : "Reach for one";
+
+    document.getElementById("window-title").textContent = it.name;
+    document.getElementById("window-until").textContent = "until " + clock(it.end);
+    document.getElementById("window-from").textContent = clock(it.start);
+    document.getElementById("window-to").textContent = clock(it.end);
+    document.getElementById("window-apps").textContent = sentence(it.apps) + " away";
+    document.getElementById("window-back").textContent = clock(it.end);
+
+    var kept = hour.present.filter(Boolean).length;
+    band(document.getElementById("shield-band"), present, total);
+    document.getElementById("shield-app").textContent = it.apps[0] + " is away";
+    document.getElementById("shield-back").textContent = "You asked for it back at " + clock(it.end) + ".";
+    document.getElementById("shield-kept").textContent = kept + " minutes kept";
+    document.getElementById("shield-left").textContent = (total - kept) + " to go";
+  }
+
+  function sentence(list) {
+    if (list.length === 1) return list[0];
+    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+  }
+
+  function tick() {
+    if (hour.elapsed >= duration(current())) { stopHour(); finish(); return; }
+    hour.present.push(!hour.reaching);
+    hour.elapsed += 1;
+    paintHour();
+  }
+
+  function stopHour() {
+    if (hour.timer) { clearInterval(hour.timer); hour.timer = null; }
+    document.getElementById("run-hour").textContent = "Run the session";
+  }
+
+  document.getElementById("run-hour").addEventListener("click", function () {
+    if (hour.timer) { stopHour(); return; }
+    if (hour.elapsed >= duration(current())) {
+      hour = { elapsed: 0, present: [], reaching: false, timer: null };
+    }
+    this.textContent = "Pause";
+    hour.timer = setInterval(tick, 120);
+    paintHour();
+  });
+
+  document.getElementById("step-away").addEventListener("click", function () {
+    hour.reaching = !hour.reaching;
+    paintHour();
+  });
+
+  document.getElementById("end-early").addEventListener("click", function () {
+    stopHour();
+    finish(true);
+  });
+
+  // The close screen never scores anything itself: it asks the server, which
+  // runs the same rule the phone app would.
+  function finish(endedEarly) {
+    var it = current(), total = duration(it);
+
+    // at_place is true for every minute: without location there is no place to
+    // fail to be at, so "missed" can no longer happen and the outcomes reduce
+    // to held, broken and indeterminate.
+    var minutes = hour.present.map(function (left_alone) {
+      return { at_place: true, shielded_app: !left_alone, unknown: false };
+    });
+
+    // A session you stop is scored against the length you set, not against the
+    // part you did. Thirty minutes of a ninety-minute session is a third of
+    // it, and calling that "held" would make the number meaningless.
+    var stoppedAt = minutes.length;
+    while (minutes.length < total) {
+      minutes.push({ at_place: true, shielded_app: true, unknown: false });
+    }
+    if (!minutes.length) minutes = [{ at_place: true, shielded_app: true, unknown: false }];
+
+    var scored = classifySession(minutes.map(function (m, i) {
+      return { offset: i, atPlace: m.at_place, shieldedApp: m.shielded_app, unknown: m.unknown };
+    }), bypassed, total);
+
+    Promise.resolve({
+      outcome: scored.outcome,
+      held_fraction: scored.heldFraction,
+      kept: scored.kept,
+      usable: scored.usable
+    })
+      .then(function (d) {
+        var titles = {
+          held: it.name + " held",
+          broken: endedEarly ? it.name + " ended early" : it.name + " broke",
+          missed: endedEarly ? it.name + " ended early" : it.name + " broke",
+          indeterminate: "Not enough signal to say"
+        };
+        var early = "You stopped " + stoppedAt + " minutes in, of " + total + " planned.";
+        var lines = {
+          held: endedEarly && stoppedAt < total ? early : "Nothing you put away was opened.",
+          broken: endedEarly ? early : bypassed
+            ? "You pushed past the shield, which ends the session however much of it was kept."
+            : "You spent more of it in what you'd put away than out of it.",
+          missed: endedEarly ? early : "You spent more of it in what you'd put away than out of it.",
+          indeterminate: "Too much of it had no usable signal to score either way."
+        };
+        document.getElementById("close-title").textContent = titles[d.outcome] || d.outcome;
+        document.getElementById("close-line").textContent = lines[d.outcome] || "";
+        document.getElementById("close-kept").textContent =
+          Math.round((d.kept / total) * 100) + "%";
+        document.getElementById("close-total").textContent =
+          d.kept + " of " + total + " minutes";
+        document.getElementById("close-at").textContent = clock(it.end);
+        document.getElementById("close-asks").textContent = "Did the " +
+          it.name.toLowerCase() + " happen?";
+
+        var present = hour.present.slice();
+        while (present.length < total) present.push(false);
+        present.length = total;
+        band(document.getElementById("close-band"), present, total);
+        show("close");
+      })
+      .catch(function () {
+        show("close");
+      });
+  }
+
+  // ---- the reminder -------------------------------------------------------
+  //
+  // Nothing is predicted. Each activity fires at the distance its own owner
+  // set, and the only question is what it says and when.
+
+  function updateReminder() {
+    var it = current();
+    var fires = it.start - it.lead;
+
+    // The lock screen carries the time it is now, like any lock screen; the
+    // notification says how long ago it landed.
+    var at = rightNow().minutes;
+    var ago = ((at - fires) % DAY + DAY) % DAY;
+    document.getElementById("nudge-clock").textContent = clock(at);
+    document.getElementById("nudge-day").textContent = DAYS_OF_WEEK[rightNow().weekday] +
+      " " + rightNow().date.getDate() + " " +
+      ["January","February","March","April","May","June","July",
+       "August","September","October","November","December"][rightNow().date.getMonth()];
+    document.getElementById("nudge-when").textContent =
+      ago < 1 ? "now" : (ago < 60 ? ago + "m ago" : clock(fires));
+    document.getElementById("nudge-title").textContent =
+      it.name + " at " + clock(it.start);
+    document.getElementById("nudge-body").textContent =
+      spoken(it.lead).charAt(0).toUpperCase() + spoken(it.lead).slice(1) +
+      ". " + sentence(it.apps) + " go away when it starts.";
+    document.getElementById("nudge-foot").innerHTML = it.lead === 0
+      ? "You asked for no warning on this one,<br>so this is the only thing you'd see."
+      : "One notification, at the distance you asked for.<br>Nothing is being guessed about your day.";
+
+    document.querySelectorAll("#lead-choices button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.value) === it.lead));
+    });
+  }
+
+  // ---- the declare form ---------------------------------------------------
+
+  function paintDeclare() {
+    var it = current();
+    document.getElementById("what-field").value = it.name;
+    ["from", "to"].forEach(function (which) {
+      var minute = which === "from" ? it.start : it.end;
+      var m = ((minute % DAY) + DAY) % DAY;
+      var h = Math.floor(m / 60), mm = m % 60;
+      var shown = h % 12;
+      if (shown === 0) shown = 12;
+      document.getElementById(which + "-field").value =
+        shown + ":" + (mm < 10 ? "0" : "") + mm;
+      setHalfOfDay(which, h < 12 ? "AM" : "PM");
+    });
+    document.getElementById("declare-title").textContent = it.name;
+
+    document.querySelectorAll("#days button").forEach(function (b, i) {
+      b.setAttribute("aria-pressed", String(it.days.indexOf(i + 1) !== -1));
+    });
+
+    var apps = document.getElementById("declare-apps");
+    apps.textContent = "";
+    it.apps.forEach(function (name) {
+      var chip = document.createElement("span");
+      chip.textContent = name;
+      chip.setAttribute("style",
+        "font-size: 14px; padding: 9px 13px; border-radius: 6px; background: var(--surface)");
+      apps.appendChild(chip);
+    });
+    var add = document.createElement("button");
+    add.type = "button";
+    add.textContent = "Add";
+    add.setAttribute("style",
+      "height: auto; padding: 9px 13px; font-size: 14px; color: var(--text-muted)");
+    apps.appendChild(add);
+  }
+
+  function say(message) {
+    document.getElementById("declare-error").textContent = message || "";
+  }
+
+  // Times are only committed if they survive validation; otherwise the field
+  // is put back and the reason said out loud.
+  function commitTimes() {
+    var it = current();
+    var from = fieldTime("from");
+    var to = fieldTime("to");
+
+    // Nothing typed is thrown away. An edit that leaves the pair invalid --
+    // which happens whenever you change the start before the end -- keeps your
+    // text on screen and says why, and commits as soon as the other field
+    // makes it coherent.
+    if (from === null || to === null) { say("Times read as 7:30, with AM or PM beside them."); return; }
+    if (to === from) { say("It has to end after it starts."); return; }
+
+    var length = ((to - from) % DAY + DAY) % DAY;
+    if (length > 240) {
+      say("That is " + Math.floor(length / 60) + "h" + (length % 60 ? length % 60 : "") +
+          ". Four hours is the longest a session can run.");
+      return;
+    }
+
+    var was = { start: it.start, end: it.end };
+    it.start = from;
+    it.end = to;
+
+    var clash = collides(it);
+    if (clash) {
+      it.start = was.start;
+      it.end = was.end;
+      say("That runs into " + clash.name + " (" + clock(clash.start) + "\u2013" +
+          clock(clash.end) + "). Leave " + MIN_GAP_MINUTES + " minutes between sessions.");
+      return;
+    }
+
+    say("");
+    resetHour();
+    repaint();
+  }
+
+  function repaint() {
+    paintDay();
+    paintDeclare();
+    paintHour();
+    paintHistory();
+    updateReminder();
+  }
+
+  // ---- the real clock -----------------------------------------------------
+  //
+  // The app is driven by the time of day: a reminder lands before a session, a
+  // shield stands while one runs, a summary follows it. So it reads the actual
+  // clock and shows whichever of those is true now. Set a session to start in
+  // two minutes and the reminder arrives on its own.
+
+  var DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var moment = null;
+  var moved = 0;          // when the person last navigated by hand
+
+  function rightNow() {
+    var d = new Date();
+    return { minutes: d.getHours() * 60 + d.getMinutes(), weekday: d.getDay(), date: d };
+  }
+
+  function within(start, length, t) {
+    for (var k = -1; k <= 1; k++) {
+      var from = start + k * DAY;
+      if (t >= from && t < from + length) return true;
+    }
+    return false;
+  }
+
+  function onToday(it, weekday) {
+    // Sunday is 0 in JavaScript; the form counts Monday as 1.
+    return it.days.indexOf(weekday === 0 ? 7 : weekday) !== -1;
+  }
+
+  function runningAt(t, weekday) {
+    return intentions.filter(function (it) {
+      return onToday(it, weekday) && within(it.start, duration(it), t);
+    })[0] || null;
+  }
+
+  function warningAt(t, weekday) {
+    return intentions.filter(function (it) {
+      return onToday(it, weekday) && it.lead > 0 && within(it.start - it.lead, it.lead, t);
+    })[0] || null;
+  }
+
+  function justEndedAt(t, weekday) {
+    return intentions.filter(function (it) {
+      return onToday(it, weekday) && within(it.start + duration(it), 10, t);
+    })[0] || null;
+  }
+
+  function tickClock() {
+    var at = rightNow();
+    document.getElementById("status-time").textContent = clock(at.minutes);
+    document.getElementById("day-name").textContent = DAYS_OF_WEEK[at.weekday];
+
+    var running = runningAt(at.minutes, at.weekday);
+    var warning = warningAt(at.minutes, at.weekday);
+    var ended = justEndedAt(at.minutes, at.weekday);
+    var place, who;
+
+    if (running) { place = "window"; who = running; }
+    else if (warning) { place = "nudge"; who = warning; }
+    else if (ended) { place = "close"; who = ended; }
+    else { place = "main"; who = null; }
+
+    var mark = place + ":" + (who ? who.id : "-");
+    var changed = mark !== moment;
+    moment = mark;
+
+    paintDay(at.minutes, at.weekday);
+
+    // Don't yank the screen out from under someone who is editing. A new
+    // moment interrupts; the same one carries on quietly.
+    var browsing = Date.now() - moved < 60000;
+    if (!changed && !running) return;
+    if (browsing && !changed) return;
+
+    if (who) selected = who.id;
+
+    if (place === "window") {
+      if (!hour.timer) {
+        var through = Math.max(0, Math.min(duration(who),
+          ((at.minutes - who.start) % DAY + DAY) % DAY));
+        hour = {
+          elapsed: through,
+          present: new Array(through).fill(hour.reaching ? false : true),
+          reaching: hour.reaching,
+          timer: null
+        };
+      }
+      repaint();
+      if (changed && !browsing) show("window"); else paintHour();
+      return;
+    }
+
+    if (browsing) return;
+
+    if (place === "close") {
+      if (!hour.present.length || hour.elapsed < duration(who)) {
+        hour = {
+          elapsed: duration(who),
+          present: new Array(duration(who)).fill(true),
+          reaching: false,
+          timer: null
+        };
+      }
+      repaint();
+      finish();
+      return;
+    }
+
+    repaint();
+    show(place);
+  }
+
+  // ---- controls -----------------------------------------------------------
+
+
+  document.getElementById("history-pick").addEventListener("click", function (e) {
+    var button = e.target.closest("button");
+    if (!button) return;
+    selected = button.dataset.pick;
+    opened = null;
+    resetHour();
+    repaint();
+  });
+
+  document.getElementById("history-nights").addEventListener("click", function (e) {
+    var row = e.target.closest("[data-session]");
+    if (!row) return;
+    var which = Number(row.dataset.session);
+    opened = opened === which ? null : which;
+    paintHistory();
+  });
+
+  document.getElementById("day-list").addEventListener("click", function (e) {
+    var row = e.target.closest("[data-intention]");
+    if (!row) return;
+    selected = row.dataset.intention;
+    say("");
+    resetHour();
+    repaint();
+    show("declare");
+  });
+
+  document.getElementById("lead-choices").addEventListener("click", function (e) {
+    var button = e.target.closest("button");
+    if (!button) return;
+    current().lead = Number(button.value);
+    updateReminder();
+  });
+
+  ["from-field", "to-field"].forEach(function (id) {
+    var field = document.getElementById(id);
+    field.addEventListener("change", commitTimes);
+    field.addEventListener("blur", commitTimes);
+  });
+
+  ["from-ampm", "to-ampm"].forEach(function (id) {
+    document.getElementById(id).addEventListener("click", function (e) {
+      var button = e.target.closest("button");
+      if (!button) return;
+      setHalfOfDay(id.replace("-ampm", ""), button.value);
+      commitTimes();
+    });
+  });
+
+  document.getElementById("what-field").addEventListener("input", function () {
+    current().name = this.value || "Untitled";
+    paintDay();
+    updateReminder();
+  });
+
+  // Declare's day row is a real multi-select, so it toggles rather than picks.
+  document.getElementById("days").addEventListener("click", function (e) {
+    var button = e.target.closest("button");
+    if (!button) return;
+    var index = Array.prototype.indexOf.call(button.parentNode.children, button) + 1;
+    var it = current();
+    var at = it.days.indexOf(index);
+    var was = it.days.slice();
+
+    if (at === -1) it.days.push(index); else it.days.splice(at, 1);
+
+    var clash = collides(it);
+    if (clash) {
+      it.days = was;
+      say("That day already has " + clash.name + " at " + clock(clash.start) + ".");
+    } else {
+      say("");
+    }
+    paintDeclare();
+  });
+
+
+  // ---- go -----------------------------------------------------------------
+
+  resetHour();
+  repaint();
+  moved = 0;
+  tickClock();
+  setInterval(tickClock, 10000);
+  band(document.getElementById("close-band"),
+       minutesFrom([[0, 30], [32, duration(current())]], duration(current())),
+       duration(current()));
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
