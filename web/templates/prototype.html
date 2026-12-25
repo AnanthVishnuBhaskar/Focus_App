@@ -346,6 +346,29 @@
   .screen h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.4px; }
   .screen h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--text-muted); }
 
+  .segmented { display: flex; }
+
+  .segmented button {
+    flex: 1 1 0;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .segmented button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: rgba(232, 163, 61, 0.14);
+    color: var(--accent);
+  }
+
+  .segmented.ampm button { height: 30px; }
+
   .screen button, .screen a.btn {
     font-family: inherit;
     display: flex;
@@ -586,13 +609,21 @@
         <div style="display: flex; gap: 20px">
           <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
             <label for="from-field" style="font-size: 14px; color: var(--text-muted)">From</label>
-            <input id="from-field" type="text" value="7:00 PM" class="mono"
+            <input id="from-field" type="text" value="7:00" class="mono" inputmode="numeric"
                    style="font-size: 18px; color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px 0; width: 100%">
+            <div class="segmented ampm" id="from-ampm" style="gap: 6px">
+              <button type="button" value="AM" aria-pressed="false">AM</button>
+              <button type="button" value="PM" aria-pressed="true">PM</button>
+            </div>
           </div>
           <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
             <label for="to-field" style="font-size: 14px; color: var(--text-muted)">Until</label>
-            <input id="to-field" type="text" value="8:00 PM" class="mono"
+            <input id="to-field" type="text" value="8:00" class="mono" inputmode="numeric"
                    style="font-size: 18px; color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px 0; width: 100%">
+            <div class="segmented ampm" id="to-ampm" style="gap: 6px">
+              <button type="button" value="AM" aria-pressed="false">AM</button>
+              <button type="button" value="PM" aria-pressed="true">PM</button>
+            </div>
           </div>
         </div>
 
@@ -945,8 +976,51 @@
     return shown + ":" + (mm < 10 ? "0" : "") + mm + " " + suffix;
   }
 
-  // Accepts what the fields show -- "7:00 AM" -- and also a bare 24-hour time,
-  // since that is what someone used to the old fields will type.
+  // A field carries the hour and minute; its AM/PM sits beside it as a pair of
+  // buttons, so the half of the day is chosen rather than spelled.
+  function halfOfDay(which) {
+    var on = document.querySelector("#" + which + "-ampm button[aria-pressed='true']");
+    return on ? on.value : "AM";
+  }
+
+  function setHalfOfDay(which, value) {
+    document.querySelectorAll("#" + which + "-ampm button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.value === value));
+    });
+  }
+
+  // Reads the pair. Typing a 24-hour time still works and moves the buttons to
+  // match, because someone will type 19:30 out of habit.
+  function fieldTime(which) {
+    var text = document.getElementById(which + "-field").value;
+    var m = /^\s*(\d{1,2})\s*[:.]?\s*(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(text || "");
+    if (!m) return null;
+
+    var h = Number(m[1]), mm = Number(m[2]);
+    if (mm > 59) return null;
+
+    var typed = (m[3] || "").toLowerCase().replace(/\./g, "");
+    if (typed) {
+      if (h < 1 || h > 12) return null;
+      setHalfOfDay(which, typed.toUpperCase());
+    } else if (h > 12) {
+      if (h > 23) return null;
+      setHalfOfDay(which, "PM");
+      h -= 12;
+      if (h === 0) h = 12;
+    } else if (h === 0) {
+      setHalfOfDay(which, "AM");
+      h = 12;
+    } else if (h === 12 && !typed) {
+      // leave the buttons as they are: noon and midnight are the user's call
+    }
+
+    var half = typed ? typed.toUpperCase() : halfOfDay(which);
+    var hour = h % 12;
+    if (half === "PM") hour += 12;
+    return hour * 60 + mm;
+  }
+
   function parseClock(text) {
     var m = /^\s*(\d{1,2})\s*[:.]\s*(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(text || "");
     if (!m) return null;
@@ -1272,8 +1346,16 @@
   function paintDeclare() {
     var it = current();
     document.getElementById("what-field").value = it.name;
-    document.getElementById("from-field").value = clock(it.start);
-    document.getElementById("to-field").value = clock(it.end);
+    ["from", "to"].forEach(function (which) {
+      var minute = which === "from" ? it.start : it.end;
+      var m = ((minute % DAY) + DAY) % DAY;
+      var h = Math.floor(m / 60), mm = m % 60;
+      var shown = h % 12;
+      if (shown === 0) shown = 12;
+      document.getElementById(which + "-field").value =
+        shown + ":" + (mm < 10 ? "0" : "") + mm;
+      setHalfOfDay(which, h < 12 ? "AM" : "PM");
+    });
     document.getElementById("declare-title").textContent = it.name;
 
     document.querySelectorAll("#days button").forEach(function (b, i) {
@@ -1305,14 +1387,14 @@
   // is put back and the reason said out loud.
   function commitTimes() {
     var it = current();
-    var from = parseClock(document.getElementById("from-field").value);
-    var to = parseClock(document.getElementById("to-field").value);
+    var from = fieldTime("from");
+    var to = fieldTime("to");
 
     // Nothing typed is thrown away. An edit that leaves the pair invalid --
     // which happens whenever you change the start before the end -- keeps your
     // text on screen and says why, and commits as soon as the other field
     // makes it coherent.
-    if (from === null || to === null) { say("Times read as 7:30 AM."); return; }
+    if (from === null || to === null) { say("Times read as 7:30, with AM or PM beside them."); return; }
     if (to === from) { say("It has to end after it starts."); return; }
 
     var length = ((to - from) % DAY + DAY) % DAY;
@@ -1483,6 +1565,15 @@
     var field = document.getElementById(id);
     field.addEventListener("change", commitTimes);
     field.addEventListener("blur", commitTimes);
+  });
+
+  ["from-ampm", "to-ampm"].forEach(function (id) {
+    document.getElementById(id).addEventListener("click", function (e) {
+      var button = e.target.closest("button");
+      if (!button) return;
+      setHalfOfDay(id.replace("-ampm", ""), button.value);
+      commitTimes();
+    });
   });
 
   document.getElementById("what-field").addEventListener("input", function () {
