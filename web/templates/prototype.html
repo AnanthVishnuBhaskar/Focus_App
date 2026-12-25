@@ -410,11 +410,12 @@
 
   /* A day's activities, stacked. The row is the whole hit target: tapping one
      opens it, the same way tapping a calendar entry does. */
-  .slot {
+  .screen .slot {
     display: grid;
     grid-template-columns: 68px 1fr;   /* the time, then the rest */
     column-gap: 11px;
-    align-items: start;
+    row-gap: 6px;
+    align-items: baseline;
     padding: 14px 12px;
     margin: 0 -12px;
     border: none;
@@ -427,13 +428,17 @@
     width: calc(100% + 24px);
   }
 
-  .slot[aria-pressed="true"] { background: var(--surface); }
+  .screen .slot[aria-current="true"] { background: var(--surface); }
 
-  .slot .top { display: flex; align-items: baseline; gap: 11px; width: 100%; }
+  .screen .slot .top { display: flex; align-items: baseline; gap: 11px; width: 100%; }
 
-  .slot .body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  /* Two rows: the time shares the first with the name, so their baselines
+     meet; the second line hangs under the name in the same column. */
+  .screen .slot .when { grid-column: 1; grid-row: 1; }
+  .screen .slot .top  { grid-column: 2; grid-row: 1; min-width: 0; }
+  .screen .slot .sub  { grid-column: 2; grid-row: 2; }
 
-  .slot .when {
+  .screen .slot .when {
     font-family: var(--mono);
     font-size: 12px;
     line-height: 1.6;
@@ -441,9 +446,9 @@
     white-space: nowrap;
   }
 
-  .slot .what { font-size: 16px; color: var(--text); flex-grow: 1; }
-  .slot .away { font-size: 12px; color: var(--text-dim); }
-  .slot .sub {
+  .screen .slot .what { font-size: 16px; color: var(--text); flex-grow: 1; }
+  .screen .slot .away { font-size: 12px; color: var(--text-dim); }
+  .screen .slot .sub {
     line-height: 1.4;
     font-family: var(--mono);
     font-size: 11px;
@@ -718,8 +723,8 @@
           <div class="band" id="close-band" style="height: 78px; gap: 1.5px"></div>
           <span id="close-line" style="font-size: 14px; color: var(--text-muted)">Nothing you put away was opened.</span>
           <div style="display: flex; align-items: baseline; gap: 8px">
-            <span class="mono" id="close-kept" style="font-size: 28px; color: var(--accent)">58</span>
-            <span class="mono" id="close-total" style="font-size: 15px; color: var(--text-dim)">of 60 minutes</span>
+            <span class="mono" id="close-kept" style="font-size: 28px; color: var(--accent)">97%</span>
+            <span class="mono" id="close-total" style="font-size: 15px; color: var(--text-dim)">58 of 60 minutes</span>
           </div>
         </div>
 
@@ -1095,11 +1100,9 @@
     var until = it.start - nowMin;
     if (until <= 0) return "";
     if (until < 60) return "in " + until + " min";
-    if (until < 240) {
-      var h = Math.floor(until / 60), m = until % 60;
-      return "in " + h + " h" + (m ? " " + m + " min" : "");
-    }
-    return "";
+
+    var h = Math.floor(until / 60), m = until % 60;
+    return "in " + h + " h" + (m ? " " + m + " min" : "");
   }
 
   function paintDay(nowMin, weekday) {
@@ -1118,20 +1121,19 @@
       var row = document.createElement("button");
       row.type = "button";
       row.className = "slot";
-      row.setAttribute("aria-pressed", String(it.id === selected));
+      // Highlight what is happening now, not whatever was last opened.
+      row.setAttribute("aria-current", String(relative(it, nowMin) === "now"));
       row.dataset.intention = it.id;
       row.innerHTML =
         '<span class="when"></span>' +
-        '<span class="body">' +
-          '<span class="top">' +
-            '<span class="what"></span>' +
-            '<span class="away"></span>' +
-          '</span>' +
-          '<span class="sub"></span>' +
-        '</span>';
+        '<span class="top">' +
+          '<span class="what"></span>' +
+          '<span class="away"></span>' +
+        '</span>' +
+        '<span class="sub"></span>';
 
       row.children[0].textContent = clock(it.start);
-      var top = row.children[1].children[0];
+      var top = row.children[1];
       top.children[0].textContent = it.name;
       // The right-hand slot carries timing only; the apps are on the line below.
       var when = relative(it, nowMin);
@@ -1142,9 +1144,10 @@
 
       // No band here: a session that has not run says nothing with one. The
       // second line carries what is actually known in advance.
-      row.children[1].children[1].textContent = duration(it) + " min  \u00b7  " +
+      row.children[2].textContent = duration(it) + " min  \u00b7  " +
         (it.lead === 0 ? "no warning" : spoken(it.lead) + " before") +
-        "  \u00b7  " + it.apps.length + " away";
+        "  \u00b7  " + it.apps.length +
+        (it.apps.length === 1 ? " app" : " apps");
       list.appendChild(row);
     });
 
@@ -1167,8 +1170,8 @@
       row.children[0].style.width = "52px";
       row.children[0].textContent = it.name;
       row.children[1].style.background = gradient(mins, total);
-      row.children[2].style.width = "44px";
-      row.children[2].textContent = kept + "/" + total;
+      row.children[2].style.width = "38px";
+      row.children[2].textContent = Math.round((kept / total) * 100) + "%";
       if (kept / total >= 0.8) row.children[2].style.color = "var(--text-muted)";
       past.appendChild(row);
     });
@@ -1294,8 +1297,10 @@
         };
         document.getElementById("close-title").textContent = titles[d.outcome] || d.outcome;
         document.getElementById("close-line").textContent = lines[d.outcome] || "";
-        document.getElementById("close-kept").textContent = d.kept;
-        document.getElementById("close-total").textContent = "of " + total + " minutes";
+        document.getElementById("close-kept").textContent =
+          Math.round((d.kept / total) * 100) + "%";
+        document.getElementById("close-total").textContent =
+          d.kept + " of " + total + " minutes";
         document.getElementById("close-at").textContent = clock(it.end);
         document.getElementById("close-asks").textContent = "Did the " +
           it.name.toLowerCase() + " happen?";
