@@ -37,7 +37,7 @@
 
   /* The page is the app. On a phone it fills the screen; on a desktop it sits
      in the middle at the size it would really be. */
-  .app {
+  .shell {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -48,7 +48,7 @@
   }
 
   @media (max-width: 430px) {
-    .app { padding: 0; gap: 0; justify-content: flex-start; }
+    .shell { padding: 0; gap: 0; justify-content: flex-start; }
   }
 
   /* ---- the rig around the phone stays quiet: the screen is the subject ---- */
@@ -385,7 +385,7 @@
 
   .mono { font-family: var(--mono); }
 
-  /* A day's intentions, stacked. The row is the whole hit target: tapping one
+  /* A day's activities, stacked. The row is the whole hit target: tapping one
      opens it, the same way tapping a calendar entry does. */
   .slot {
     display: flex;
@@ -535,7 +535,7 @@
 </head>
 <body data-window-minutes="{{ window_minutes }}">
 
-<div class="app">
+<div class="shell">
   <div class="phone">
 
       <div class="status"><span class="mono" id="status-time">--:--</span></div>
@@ -558,7 +558,7 @@
 
         <div class="grow"></div>
 
-        <button type="button" data-goto="declare">Add an intention</button>
+        <button type="button" data-goto="declare">Add an activity</button>
 
         <div class="tabs">
           <button type="button" data-goto="main" aria-pressed="true">Today</button>
@@ -574,7 +574,7 @@
                   style="width: 44px; height: 44px; margin-left: -12px; border: none; color: var(--text-muted)">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 3.5L5.5 9l5.5 5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <h1 id="declare-title" style="font-size: 22px; letter-spacing: -0.2px">New intention</h1>
+          <h1 id="declare-title" style="font-size: 22px; letter-spacing: -0.2px">New activity</h1>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px">
@@ -586,12 +586,12 @@
         <div style="display: flex; gap: 20px">
           <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
             <label for="from-field" style="font-size: 14px; color: var(--text-muted)">From</label>
-            <input id="from-field" type="text" value="19:00" class="mono"
+            <input id="from-field" type="text" value="7:00 PM" class="mono"
                    style="font-size: 18px; color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px 0; width: 100%">
           </div>
           <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
             <label for="to-field" style="font-size: 14px; color: var(--text-muted)">Until</label>
-            <input id="to-field" type="text" value="20:00" class="mono"
+            <input id="to-field" type="text" value="8:00 PM" class="mono"
                    style="font-size: 18px; color: var(--text); background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px 0; width: 100%">
           </div>
         </div>
@@ -637,14 +637,14 @@
       <section class="screen" data-screen="window">
         <div style="display: flex; align-items: baseline; justify-content: space-between">
           <h1 id="window-title" style="font-size: 20px; font-weight: 500">Writing</h1>
-          <span class="mono" id="window-until" style="font-size: 14px; color: var(--text-muted)">until 20:00</span>
+          <span class="mono" id="window-until" style="font-size: 14px; color: var(--text-muted)">until 8:00 PM</span>
         </div>
 
         <div class="grow"></div>
 
         <div style="display: flex; flex-direction: column; gap: 12px">
           <div class="band" id="window-band" style="height: 184px; gap: 2px"></div>
-          <div class="band-scale"><span id="window-from">19:00</span><span>now</span><span id="window-to">20:00</span></div>
+          <div class="band-scale"><span id="window-from">7:00 PM</span><span>now</span><span id="window-to">8:00 PM</span></div>
         </div>
 
         <div style="display: flex; align-items: baseline; gap: 10px; padding-top: 30px">
@@ -658,7 +658,7 @@
           <div class="rule"></div>
           <div style="display: flex; align-items: center; gap: 8px">
             <span style="font-size: 14px; color: var(--text-dim); flex-grow: 1" id="window-apps">Instagram, X and Mail are away</span>
-            <span class="mono" id="window-back" style="font-size: 13px; color: var(--text-dim)">20:00</span>
+            <span class="mono" id="window-back" style="font-size: 13px; color: var(--text-dim)">8:00 PM</span>
           </div>
           <p style="margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-muted)">
             Nothing is being counted or scored. Close this and get on with it.
@@ -676,7 +676,7 @@
       <!-- ------------------------- Close -------------------------- -->
       <section class="screen" data-screen="close" style="gap: 24px">
         <div style="display: flex; flex-direction: column; gap: 4px">
-          <span class="mono" id="close-at" style="font-size: 13px; color: var(--text-muted)">20:00</span>
+          <span class="mono" id="close-at" style="font-size: 13px; color: var(--text-muted)">8:00 PM</span>
           <h1 id="close-title">The hour held</h1>
         </div>
 
@@ -767,8 +767,8 @@
       <!-- ------------------------- Nudge -------------------------- -->
       <section class="screen lock" data-screen="nudge">
         <div class="clock">
-          <p class="day">Wednesday 9 December</p>
-          <p class="time" id="nudge-clock">18:40</p>
+          <p class="day" id="nudge-day">Wednesday</p>
+          <p class="time" id="nudge-clock">6:40 PM</p>
         </div>
 
         <div class="grow"></div>
@@ -777,7 +777,7 @@
           <div class="head">
             <span class="icon"></span>
             <span class="app">Focus</span>
-            <span class="when">now</span>
+            <span class="when" id="nudge-when">now</span>
           </div>
           <p class="title" id="nudge-title">Writing at seven</p>
           <p class="body" id="nudge-body">Half an hour. Instagram, X and Mail go away when it starts.</p>
@@ -785,7 +785,7 @@
 
         <div class="decoy">
           <span class="icon"></span>
-          <span class="what">Weather — light rain until 21:00</span>
+          <span class="what">Weather — light rain until 9 PM</span>
           <span class="when">21m</span>
         </div>
 
@@ -833,7 +833,7 @@
 
   // ---- state the whole rig reads from ------------------------------------
 
-  // A day is several intentions, each with its own window, its own lead time
+  // A day is several activities, each with its own window, its own lead time
   // and its own set of apps. Nothing here is inferred: every field was typed.
   var intentions = [
     { id: "yoga", name: "Yoga", start: 7 * 60, end: 7 * 60 + 45, lead: 15,
@@ -939,14 +939,29 @@
   function clock(minuteOfDay) {
     var m = ((minuteOfDay % 1440) + 1440) % 1440;
     var h = Math.floor(m / 60), mm = m % 60;
-    return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
+    var suffix = h < 12 ? "AM" : "PM";
+    var shown = h % 12;
+    if (shown === 0) shown = 12;
+    return shown + ":" + (mm < 10 ? "0" : "") + mm + " " + suffix;
   }
 
+  // Accepts what the fields show -- "7:00 AM" -- and also a bare 24-hour time,
+  // since that is what someone used to the old fields will type.
   function parseClock(text) {
-    var m = /^\s*(\d{1,2})\s*[:.]\s*(\d{2})\s*$/.exec(text || "");
+    var m = /^\s*(\d{1,2})\s*[:.]\s*(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(text || "");
     if (!m) return null;
+
     var h = Number(m[1]), mm = Number(m[2]);
-    if (h > 23 || mm > 59) return null;
+    if (mm > 59) return null;
+
+    var suffix = (m[3] || "").toLowerCase().replace(/\./g, "");
+    if (suffix) {
+      if (h < 1 || h > 12) return null;
+      if (h === 12) h = 0;
+      if (suffix === "pm") h += 12;
+    } else if (h > 23) {
+      return null;
+    }
     return h * 60 + mm;
   }
 
@@ -1055,7 +1070,7 @@
     });
 
     document.getElementById("day-count").textContent = todays.length
-      ? todays.length + (todays.length === 1 ? " intention" : " intentions")
+      ? todays.length + (todays.length === 1 ? " activity" : " activities")
       : "nothing today";
 
     var past = document.getElementById("main-nights");
@@ -1220,15 +1235,24 @@
 
   // ---- the reminder -------------------------------------------------------
   //
-  // Nothing is predicted. Each intention fires at the distance its own owner
+  // Nothing is predicted. Each activity fires at the distance its own owner
   // set, and the only question is what it says and when.
 
   function updateReminder() {
     var it = current();
     var fires = it.start - it.lead;
 
-    // The lock screen matches.
-    document.getElementById("nudge-clock").textContent = clock(fires);
+    // The lock screen carries the time it is now, like any lock screen; the
+    // notification says how long ago it landed.
+    var at = rightNow().minutes;
+    var ago = ((at - fires) % DAY + DAY) % DAY;
+    document.getElementById("nudge-clock").textContent = clock(at);
+    document.getElementById("nudge-day").textContent = DAYS_OF_WEEK[rightNow().weekday] +
+      " " + rightNow().date.getDate() + " " +
+      ["January","February","March","April","May","June","July",
+       "August","September","October","November","December"][rightNow().date.getMonth()];
+    document.getElementById("nudge-when").textContent =
+      ago < 1 ? "now" : (ago < 60 ? ago + "m ago" : clock(fires));
     document.getElementById("nudge-title").textContent =
       it.name + " at " + clock(it.start);
     document.getElementById("nudge-body").textContent =
@@ -1288,7 +1312,7 @@
     // which happens whenever you change the start before the end -- keeps your
     // text on screen and says why, and commits as soon as the other field
     // makes it coherent.
-    if (from === null || to === null) { say("Times read as 07:30."); return; }
+    if (from === null || to === null) { say("Times read as 7:30 AM."); return; }
     if (to === from) { say("It has to end after it starts."); return; }
 
     var length = ((to - from) % DAY + DAY) % DAY;
