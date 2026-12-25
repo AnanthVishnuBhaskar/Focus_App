@@ -316,6 +316,8 @@
 
   .screen[data-active] { display: flex; }
 
+  .screen { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
   .screen.lock { background: var(--ground-deep); padding: 80px 16px 34px; }
 
   .caption {
@@ -465,6 +467,56 @@
   }
 
   .key:empty { display: none; }
+
+  /* A past session: a line you can open to read what the bar is saying. */
+  .screen .session {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: calc(100% + 20px);
+    margin: 0 -10px;
+    padding: 7px 10px;
+    height: auto;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .screen .session[aria-expanded="true"] { background: var(--surface); }
+
+  .screen .session .line { display: flex; align-items: center; gap: 12px; width: 100%; }
+
+  .screen .session .date {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 46px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .screen .session .bar { flex-grow: 1; height: 14px; }
+
+  .screen .session .pct {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    width: 38px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .screen .session .said {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    padding-left: 58px;
+  }
+
+  .screen .session .said:empty { display: none; }
 
   .night { display: flex; align-items: center; gap: 12px; }
 
@@ -770,44 +822,28 @@
       </section>
 
       <!-- ------------------------ History ------------------------- -->
-      <section class="screen" data-screen="history" style="gap: 22px">
+      <section class="screen" data-screen="history" style="gap: 18px">
         <div style="display: flex; align-items: baseline; justify-content: space-between">
-          <h1 style="font-size: 28px">Writing</h1>
-          <span style="font-size: 14px; color: var(--text-muted)">8 of the last 10 held</span>
+          <h1 id="history-title" style="font-size: 28px">Writing</h1>
+          <span id="history-rate" style="font-size: 14px; color: var(--text-muted)"></span>
         </div>
 
-        <div id="history-nights" style="display: flex; flex-direction: column; gap: 6px"></div>
+        <div class="segmented" id="history-pick" style="gap: 6px"></div>
+
+        <div id="history-nights" style="display: flex; flex-direction: column; gap: 2px"></div>
+        <p class="key" id="history-key"></p>
 
         <div class="rule"></div>
 
         <div style="display: flex; flex-direction: column; gap: 12px">
           <h2 style="font-size: 15px">What seems to matter</h2>
-          <div style="display: flex; align-items: baseline; gap: 12px">
-            <span style="font-size: 15px; flex-grow: 1">Home by 18:45</span>
-            <span class="mono" style="font-size: 14px; color: var(--accent)">9/10</span>
-          </div>
-          <div style="display: flex; align-items: baseline; gap: 12px">
-            <span style="font-size: 15px; flex-grow: 1">Still out at 19:10</span>
-            <span class="mono" style="font-size: 14px; color: var(--text-dim)">1/5</span>
-          </div>
-          <div style="display: flex; align-items: baseline; gap: 12px">
-            <span style="font-size: 15px; flex-grow: 1">Thursdays, any hour</span>
-            <span class="mono" style="font-size: 14px; color: var(--text-dim)">2/8</span>
-          </div>
+          <div id="history-patterns" style="display: flex; flex-direction: column; gap: 11px"></div>
+          <p class="key" id="history-thin"></p>
         </div>
 
         <div class="grow"></div>
 
-        <div style="display: flex; flex-direction: column; gap: 14px">
-          <div class="rule"></div>
-          <p style="margin: 0; font-size: 15px; line-height: 1.55">
-            Thursday at seven hasn't worked since October. Half eight looks better.
-          </p>
-          <div style="display: flex; gap: 10px">
-            <button type="button" class="primary" style="flex: 1 1 0; height: 46px">Move Thursdays</button>
-            <button type="button" class="quiet" style="flex: 1 1 0; height: 46px">Leave it</button>
-          </div>
-        </div>
+        <div id="history-suggestion" style="display: flex; flex-direction: column; gap: 14px"></div>
 
         <div class="tabs">
           <button type="button" data-goto="main" aria-pressed="false">Today</button>
@@ -916,6 +952,99 @@
     gym: [[0, 52], [58, 90]],
     writing: [[0, 31], [33, 60]]
   };
+
+  // ---- sample history -----------------------------------------------------
+  //
+  // Four weeks of sessions, generated from a fixed seed so the screen reads
+  // the same on every reload. Real records would come from the phone; the
+  // shape is what matters here -- enough of them, over enough weekdays, for a
+  // pattern to be worth showing at all.
+
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function seeded(seed) {
+    var state = (seed * 2654435761) % 2147483648;
+    var next = function () {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state / 2147483648;
+    };
+    for (var warm = 0; warm < 20; warm++) next();   // the first draws are poor
+    return next;
+  }
+
+  // How likely each activity is to hold, and what makes it wobble.
+  var TENDENCY = {
+    yoga:    { base: 0.92, bad: [], leadWas: 15 },
+    gym:     { base: 0.85, bad: [], leadWas: 30 },
+    // Thursdays have not been working, and the warning used to be shorter.
+    writing: { base: 0.88, bad: [4], leadWas: 15 }
+  };
+
+  function buildHistory(it) {
+    var how = TENDENCY[it.id] || { base: 0.85, bad: [], leadWas: it.lead };
+    var roll = seeded(it.id.length * 7919 + 13);
+    var out = [];
+    var total = duration(it);
+    var today = rightNow().date;
+
+    // Walk back four weeks, keeping the days this activity is actually set for.
+    for (var back = 28; back >= 1; back--) {
+      var when = new Date(today.getTime() - back * 86400000);
+      var weekday = when.getDay() === 0 ? 7 : when.getDay();
+      if (it.days.indexOf(weekday) === -1) continue;
+
+      // The lead time changed a fortnight ago, which is the comparison worth
+      // making: did telling yourself earlier help?
+      var lead = back > 14 ? how.leadWas : it.lead;
+      var chance = how.base + (lead >= 30 ? 0.06 : -0.12);
+      if (how.bad.indexOf(weekday) !== -1) chance -= 0.6;
+
+      var held = roll() < chance;
+      var bypassed = !held && roll() < 0.2;
+
+      // A held session may still have a minute or two of slipping; a broken
+      // one spent most of itself somewhere else.
+      var lit;
+      if (held) {
+        var slip = roll() < 0.45 ? Math.max(1, Math.round(roll() * 4)) : 0;
+        if (!slip) {
+          lit = [[0, total]];
+        } else {
+          var at = Math.round(total * (0.3 + roll() * 0.4));
+          lit = [[0, at], [Math.min(at + slip, total), total]];
+        }
+      } else if (bypassed) {
+        lit = [[0, Math.round(total * (0.2 + roll() * 0.3))]];
+      } else {
+        var gone = Math.round(total * (0.35 + roll() * 0.3));
+        lit = [[0, Math.round((total - gone) / 2)], [Math.round((total - gone) / 2) + gone, total]];
+      }
+
+      out.push({
+        label: when.getDate() + " " + MONTHS[when.getMonth()],
+        weekday: weekday,
+        total: total,
+        lead: lead,
+        bypassed: bypassed,
+        lit: lit
+      });
+    }
+    return out;
+  }
+
+  var DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday",
+                   "Friday", "Saturday", "Sunday"];
+
+  function kept(session) {
+    return minutesFrom(session.lit, session.total).filter(Boolean).length;
+  }
+
+  // The same rule the scorer uses: four fifths of the session, and the shield
+  // not pushed past.
+  function heldSession(session) {
+    return !session.bypassed && kept(session) / session.total >= 0.8;
+  }
 
   // The hour as it is lived: one entry a minute, true for every minute you
   // left the put-away apps alone. This is what the band draws and the scorer
@@ -1195,6 +1324,185 @@
       : "";
   }
 
+  // ---- history ------------------------------------------------------------
+  //
+  // Everything here is counted from the records. Nothing is asserted that the
+  // numbers underneath do not support, and a pattern with too little behind it
+  // is not shown at all.
+
+  var MIN_OBSERVATIONS = 4;
+  var records = {};
+  var opened = null;
+
+  function group(sessions, by) {
+    var out = {};
+    sessions.forEach(function (session) {
+      var key = by(session);
+      if (!out[key]) out[key] = { held: 0, total: 0 };
+      out[key].total += 1;
+      if (heldSession(session)) out[key].held += 1;
+    });
+    return out;
+  }
+
+  function gapsOf(session) {
+    var mins = minutesFrom(session.lit, session.total);
+    var out = [], from = null;
+    for (var i = 0; i <= mins.length; i++) {
+      var dark = i < mins.length && !mins[i];
+      if (dark && from === null) from = i;
+      if (!dark && from !== null) { out.push([from, i]); from = null; }
+    }
+    return out;
+  }
+
+  // The gaps, in words. This is the thing the bar alone could never say.
+  function inWords(session) {
+    if (session.bypassed) return "You pushed past the shield, which ends it however much was kept.";
+    var gaps = gapsOf(session);
+    if (!gaps.length) return "Nothing you put away was opened.";
+    return gaps.map(function (g) {
+      var long = g[1] - g[0];
+      return long + (long === 1 ? " minute" : " minutes") + " in a put-away app, " +
+             g[0] + " minutes in";
+    }).join("; ") + ".";
+  }
+
+  function paintHistory() {
+    var it = current();
+    if (!records[it.id]) records[it.id] = buildHistory(it);
+    var all = records[it.id];
+
+    document.getElementById("history-title").textContent = it.name;
+
+    // Which activity you are looking at.
+    var pick = document.getElementById("history-pick");
+    pick.textContent = "";
+    intentions.slice().sort(byStart).forEach(function (other) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = other.name;
+      b.dataset.pick = other.id;
+      b.setAttribute("aria-pressed", String(other.id === it.id));
+      pick.appendChild(b);
+    });
+
+    var recent = all.slice(-10);
+    var heldRecent = recent.filter(heldSession).length;
+    document.getElementById("history-rate").textContent =
+      recent.length ? heldRecent + " of the last " + recent.length + " held" : "";
+
+    // ---- the sessions themselves
+    var list = document.getElementById("history-nights");
+    list.textContent = "";
+    var anyGap = false;
+
+    recent.slice().reverse().forEach(function (session, i) {
+      var mins = minutesFrom(session.lit, session.total);
+      var got = kept(session);
+      if (got < session.total) anyGap = true;
+
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "session";
+      row.dataset.session = String(i);
+      row.setAttribute("aria-expanded", String(opened === i));
+      row.innerHTML =
+        '<span class="line">' +
+          '<span class="date"></span>' +
+          '<span class="bar"></span>' +
+          '<span class="pct"></span>' +
+        '</span>' +
+        '<span class="said"></span>';
+
+      var line = row.children[0];
+      line.children[0].textContent = session.label;
+      line.children[1].style.background = gradient(mins, session.total);
+      line.children[2].textContent = Math.round((got / session.total) * 100) + "%";
+      if (!heldSession(session)) line.children[2].style.color = "var(--text-faint)";
+      row.children[1].textContent = opened === i ? inWords(session) : "";
+      list.appendChild(row);
+    });
+
+    document.getElementById("history-key").textContent =
+      anyGap ? "Tap a session to see where the gaps were." : "";
+
+    // ---- what the records actually support
+    var patterns = document.getElementById("history-patterns");
+    patterns.textContent = "";
+    var shown = 0, hidden = 0;
+
+    function add(label, stat) {
+      if (stat.total < MIN_OBSERVATIONS) { hidden += 1; return; }
+      shown += 1;
+      var row = document.createElement("div");
+      row.style.cssText = "display: flex; align-items: baseline; gap: 12px";
+      row.innerHTML = '<span style="font-size: 15px; flex-grow: 1"></span>' +
+                      '<span class="mono" style="font-size: 14px"></span>';
+      row.children[0].textContent = label;
+      row.children[1].textContent = stat.held + "/" + stat.total;
+      row.children[1].style.color =
+        stat.held / stat.total >= 0.7 ? "var(--accent)" : "var(--text-dim)";
+      patterns.appendChild(row);
+    }
+
+    var byDay = group(all, function (x) { return x.weekday; });
+    Object.keys(byDay).sort().forEach(function (d) {
+      add(DAY_NAMES[Number(d)] + "s", byDay[d]);
+    });
+
+    // One lead time on its own says nothing; two can be compared.
+    var byLead = group(all, function (x) { return x.lead; });
+    var leads = Object.keys(byLead).sort(function (a, b) { return Number(a) - Number(b); });
+    if (leads.length > 1) {
+      leads.forEach(function (lead) {
+        add(spoken(Number(lead)) + " of warning", byLead[lead]);
+      });
+    }
+
+    var pushed = all.filter(function (x) { return x.bypassed; }).length;
+    if (pushed) {
+      var row = document.createElement("div");
+      row.style.cssText = "display: flex; align-items: baseline; gap: 12px";
+      row.innerHTML = '<span style="font-size: 15px; flex-grow: 1"></span>' +
+                      '<span class="mono" style="font-size: 14px; color: var(--text-dim)"></span>';
+      row.children[0].textContent = "Pushed past the shield";
+      row.children[1].textContent = pushed + "\u00d7";
+      patterns.appendChild(row);
+      shown += 1;
+    }
+
+    document.getElementById("history-thin").textContent =
+      !shown ? "Nothing yet with " + MIN_OBSERVATIONS + " sessions behind it."
+             : (hidden ? hidden + " more need " + MIN_OBSERVATIONS + " sessions before they mean anything." : "");
+
+    // ---- a suggestion, only where the record is strong enough
+    var box = document.getElementById("history-suggestion");
+    box.textContent = "";
+    var worst = null;
+    Object.keys(byDay).forEach(function (d) {
+      var stat = byDay[d];
+      if (stat.total < MIN_OBSERVATIONS) return;
+      var rate = stat.held / stat.total;
+      if (rate <= 0.4 && (!worst || rate < worst.rate)) {
+        worst = { day: Number(d), rate: rate, stat: stat };
+      }
+    });
+
+    if (worst) {
+      box.innerHTML = '<div class="rule"></div>' +
+        '<p style="margin: 0; font-size: 15px; line-height: 1.55"></p>' +
+        '<div style="display: flex; gap: 10px">' +
+          '<button type="button" class="primary" style="flex: 1 1 0; height: 46px">Drop it</button>' +
+          '<button type="button" class="quiet" style="flex: 1 1 0; height: 46px">Leave it</button>' +
+        '</div>';
+      box.children[1].textContent = DAY_NAMES[worst.day] + "s have held " +
+        worst.stat.held + " of " + worst.stat.total + " at " + clock(it.start) +
+        ". Another time might suit it better.";
+      box.children[2].children[0].textContent = "Drop " + DAY_NAMES[worst.day] + "s";
+    }
+  }
+
   // ---- screens ------------------------------------------------------------
 
   function show(name) {
@@ -1454,6 +1762,7 @@
     paintDay();
     paintDeclare();
     paintHour();
+    paintHistory();
     updateReminder();
   }
 
@@ -1571,6 +1880,23 @@
 
   // ---- controls -----------------------------------------------------------
 
+
+  document.getElementById("history-pick").addEventListener("click", function (e) {
+    var button = e.target.closest("button");
+    if (!button) return;
+    selected = button.dataset.pick;
+    opened = null;
+    resetHour();
+    repaint();
+  });
+
+  document.getElementById("history-nights").addEventListener("click", function (e) {
+    var row = e.target.closest("[data-session]");
+    if (!row) return;
+    var which = Number(row.dataset.session);
+    opened = opened === which ? null : which;
+    paintHistory();
+  });
 
   document.getElementById("day-list").addEventListener("click", function (e) {
     var row = e.target.closest("[data-intention]");
