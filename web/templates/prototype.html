@@ -1580,12 +1580,12 @@
 
   document.getElementById("end-early").addEventListener("click", function () {
     stopHour();
-    finish();
+    finish(true);
   });
 
   // The close screen never scores anything itself: it asks the server, which
   // runs the same rule the phone app would.
-  function finish() {
+  function finish(endedEarly) {
     var it = current(), total = duration(it);
 
     // at_place is true for every minute: without location there is no place to
@@ -1594,6 +1594,14 @@
     var minutes = hour.present.map(function (left_alone) {
       return { at_place: true, shielded_app: !left_alone, unknown: false };
     });
+
+    // A session you stop is scored against the length you set, not against the
+    // part you did. Thirty minutes of a ninety-minute session is a third of
+    // it, and calling that "held" would make the number meaningless.
+    var stoppedAt = minutes.length;
+    while (minutes.length < total) {
+      minutes.push({ at_place: true, shielded_app: true, unknown: false });
+    }
     if (!minutes.length) minutes = [{ at_place: true, shielded_app: true, unknown: false }];
 
     fetch("/api/score", {
@@ -1609,16 +1617,17 @@
       .then(function (d) {
         var titles = {
           held: it.name + " held",
-          broken: it.name + " broke",
-          missed: it.name + " broke",
+          broken: endedEarly ? it.name + " ended early" : it.name + " broke",
+          missed: endedEarly ? it.name + " ended early" : it.name + " broke",
           indeterminate: "Not enough signal to say"
         };
+        var early = "You stopped " + stoppedAt + " minutes in, of " + total + " planned.";
         var lines = {
-          held: "Nothing you put away was opened.",
-          broken: bypassed
+          held: endedEarly && stoppedAt < total ? early : "Nothing you put away was opened.",
+          broken: endedEarly ? early : bypassed
             ? "You pushed past the shield, which ends the session however much of it was kept."
             : "You spent more of it in what you'd put away than out of it.",
-          missed: "You spent more of it in what you'd put away than out of it.",
+          missed: endedEarly ? early : "You spent more of it in what you'd put away than out of it.",
           indeterminate: "Too much of it had no usable signal to score either way."
         };
         document.getElementById("close-title").textContent = titles[d.outcome] || d.outcome;
