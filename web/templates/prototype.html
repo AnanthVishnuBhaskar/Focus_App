@@ -455,6 +455,17 @@
     color: var(--text-faint);
   }
 
+  /* Says what a gap in a bar means, and only when there is one. */
+  .key {
+    margin: 2px 0 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-faint);
+  }
+
+  .key:empty { display: none; }
+
   .night { display: flex; align-items: center; gap: 12px; }
 
   .night .date {
@@ -585,6 +596,7 @@
         <div style="display: flex; flex-direction: column; gap: 12px">
           <h2>Yesterday</h2>
           <div id="main-nights" style="display: flex; flex-direction: column; gap: 10px"></div>
+          <p class="key" id="nights-key"></p>
         </div>
 
         <div class="grow"></div>
@@ -1157,6 +1169,7 @@
 
     var past = document.getElementById("main-nights");
     past.textContent = "";
+    var gaps = false;
     todays.slice().sort(byStart).forEach(function (it) {
       var total = duration(it);
       var mins = minutesFrom(YESTERDAY[it.id] || [], total);
@@ -1173,8 +1186,13 @@
       row.children[2].style.width = "38px";
       row.children[2].textContent = Math.round((kept / total) * 100) + "%";
       if (kept / total >= 0.8) row.children[2].style.color = "var(--text-muted)";
+      if (kept < total) gaps = true;
       past.appendChild(row);
     });
+
+    document.getElementById("nights-key").textContent = gaps
+      ? "Dark means you opened something you'd put away."
+      : "";
   }
 
   // ---- screens ------------------------------------------------------------
