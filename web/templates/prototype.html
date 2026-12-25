@@ -411,11 +411,12 @@
   /* A day's activities, stacked. The row is the whole hit target: tapping one
      opens it, the same way tapping a calendar entry does. */
   .slot {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    padding: 11px 10px;
-    margin: 0 -10px;
+    display: grid;
+    grid-template-columns: 68px 1fr;   /* the time, then the rest */
+    column-gap: 11px;
+    align-items: start;
+    padding: 14px 12px;
+    margin: 0 -12px;
     border: none;
     border-radius: 6px;
     background: transparent;
@@ -423,25 +424,27 @@
     cursor: pointer;
     font-family: inherit;
     height: auto;
-    width: calc(100% + 20px);
+    width: calc(100% + 24px);
   }
 
   .slot[aria-pressed="true"] { background: var(--surface); }
 
   .slot .top { display: flex; align-items: baseline; gap: 11px; width: 100%; }
 
+  .slot .body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
   .slot .when {
     font-family: var(--mono);
     font-size: 12px;
+    line-height: 1.6;
     color: var(--text-dim);
-    width: 42px;
-    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .slot .what { font-size: 16px; color: var(--text); flex-grow: 1; }
   .slot .away { font-size: 12px; color: var(--text-dim); }
   .slot .sub {
-    margin-left: 53px;
+    line-height: 1.4;
     font-family: var(--mono);
     font-size: 11px;
     color: var(--text-faint);
@@ -570,7 +573,7 @@
           <span id="day-count" style="font-size: 14px; color: var(--text-muted)"></span>
         </div>
 
-        <div id="day-list" style="display: flex; flex-direction: column; gap: 4px"></div>
+        <div id="day-list" style="display: flex; flex-direction: column; gap: 10px"></div>
 
         <div class="rule"></div>
 
@@ -1118,26 +1121,28 @@
       row.setAttribute("aria-pressed", String(it.id === selected));
       row.dataset.intention = it.id;
       row.innerHTML =
-        '<span class="top">' +
-          '<span class="when"></span>' +
-          '<span class="what"></span>' +
-          '<span class="away"></span>' +
-        '</span>' +
-        '<span class="sub"></span>';
+        '<span class="when"></span>' +
+        '<span class="body">' +
+          '<span class="top">' +
+            '<span class="what"></span>' +
+            '<span class="away"></span>' +
+          '</span>' +
+          '<span class="sub"></span>' +
+        '</span>';
 
-      var top = row.children[0];
-      top.children[0].textContent = clock(it.start);
-      top.children[1].textContent = it.name;
+      row.children[0].textContent = clock(it.start);
+      var top = row.children[1].children[0];
+      top.children[0].textContent = it.name;
       // The right-hand slot carries timing only; the apps are on the line below.
       var when = relative(it, nowMin);
-      top.children[2].textContent = when;
-      if (when === "now") top.children[2].style.color = "var(--accent)";
-      if (when === "done") top.children[2].style.color = "var(--text-faint)";
+      top.children[1].textContent = when;
+      if (when === "now") top.children[1].style.color = "var(--accent)";
+      if (when === "done") top.children[1].style.color = "var(--text-faint)";
       if (when === "done") row.style.opacity = "0.5";
 
       // No band here: a session that has not run says nothing with one. The
       // second line carries what is actually known in advance.
-      row.children[1].textContent = duration(it) + " min  \u00b7  " +
+      row.children[1].children[1].textContent = duration(it) + " min  \u00b7  " +
         (it.lead === 0 ? "no warning" : spoken(it.lead) + " before") +
         "  \u00b7  " + it.apps.length + " away";
       list.appendChild(row);
