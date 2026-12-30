@@ -1,5 +1,9 @@
 import Combine
 import SwiftUI
+
+#if canImport(AppKit)
+import AppKit
+#endif
 import FocusKit
 import FocusUI
 
@@ -10,6 +14,29 @@ import FocusUI
 /// without an iPhone, a provisioning profile and a cable.
 @main
 struct FocusDemoApp: App {
+
+    init() {
+        #if canImport(AppKit)
+        // `swift run` produces a bare executable, not an .app bundle, so macOS
+        // treats it as a command-line tool that happens to have windows: the
+        // window opens and the mouse works, but the process never becomes the
+        // active application, so every keystroke goes to the terminal that
+        // launched it. Nothing is wrong with the views.
+        //
+        // This runs before NSApplicationMain, so the work is queued until
+        // there is an application to talk to.
+        DispatchQueue.main.async {
+            NSApp.setActivationPolicy(.regular)
+            if #available(macOS 14.0, *) {
+                NSApp.activate()
+            } else {
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            NSApp.windows.first?.makeKeyAndOrderFront(nil)
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup("Focus") {
             DemoRoot()
