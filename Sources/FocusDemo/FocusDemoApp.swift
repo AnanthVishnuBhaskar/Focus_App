@@ -7,11 +7,11 @@ import AppKit
 import FocusKit
 import FocusUI
 
-/// A macOS window to look at the screens in while they are being built.
+/// A phone on a desk, for looking at the screens before there is a phone.
 ///
 /// Not the product. The product is an iPhone app that reminds and enforces,
 /// neither of which a Mac can do — this exists so the screens can be seen
-/// without an iPhone, a provisioning profile and a cable.
+/// without a developer account, a provisioning profile and a cable.
 @main
 struct FocusDemoApp: App {
 
@@ -40,15 +40,10 @@ struct FocusDemoApp: App {
     var body: some Scene {
         WindowGroup("Focus") {
             DemoRoot()
-                .frame(minWidth: 420, minHeight: 760)
+                .frame(minWidth: 320, minHeight: 440)
                 .preferredColorScheme(.dark)
         }
     }
-}
-
-private enum Showing {
-    case today
-    case editing(Activity)
 }
 
 private struct DemoRoot: View {
@@ -61,49 +56,70 @@ private struct DemoRoot: View {
         )
     }()
 
-    @State private var showing: Showing = .today
-
-    /// The app follows the clock, so the demo has to tick or nothing ever
-    /// changes on screen.
+    /// The app follows the clock, and the status bar shows it, so the demo has
+    /// to tick or the phone reads the wrong time.
     private let clock = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        Group {
-            switch showing {
-            case .today:
-                TodayScreen(
-                    store: store,
-                    open: { showing = .editing($0) },
-                    add: { showing = .editing(blank()) }
-                )
+        PhoneFrame {
+            RootScreen(store: store)
+        }
+        .onReceive(clock) { store.now = $0 }
+    }
+}
 
-            case .editing(let activity):
-                ActivityScreen(
-                    store: store,
-                    activity: activity,
-                    onSave: { showing = .today },
-                    onCancel: { showing = .today }
-                )
-            }
-        }
-        .onReceive(clock) { now in
-            // Only while the day is on screen. The clock has nothing to say to
-            // a form, and letting it through would redraw whatever is being
-            // typed into one.
-            if case .today = showing { store.now = now }
-        }
+/// An iPhone-shaped hole to put the app in.
+///
+/// The screen is laid out at a real phone's point size — 393 × 852, an iPhone 16
+/// Pro — so type, spacing and touch targets are the sizes they will really be.
+/// Only the finished picture is scaled, and only when the window is too small to
+/// show it whole, which a 13-inch laptop usually is. Measuring the design in a
+/// window that merely happens to be phone-ish would measure the window.
+private struct PhoneFrame<Content: View>: View {
+
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
     }
 
-    /// A new activity starts an hour from now, which is nearly always closer to
-    /// what someone wants than midnight.
-    private func blank() -> Activity {
-        let start = store.timeNow.adding(minutes: 60 - store.timeNow.minute)
-        return Activity(
-            name: "",
-            start: start,
-            end: start.adding(minutes: 60),
-            days: [store.today],
-            leadMinutes: 30
-        )
+    private let screen = CGSize(width: 393, height: 852)
+    private let bezel: CGFloat = 13
+    private let margin: CGFloat = 28
+
+    var body: some View {
+        GeometryReader { space in
+            let whole = CGSize(
+                width: screen.width + bezel * 2,
+                height: screen.height + bezel * 2
+            )
+            let room = CGSize(
+                width: max(1, space.size.width - margin * 2),
+                height: max(1, space.size.height - margin * 2)
+            )
+            let scale = min(1, room.width / whole.width, room.height / whole.height)
+
+            phone
+                .frame(width: whole.width, height: whole.height)
+                .scaleEffect(scale)
+                .frame(width: space.size.width, height: space.size.height)
+        }
+        .background(Color(white: 0.07))
+    }
+
+    private var phone: some View {
+        content
+            .frame(width: screen.width, height: screen.height)
+            .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
+            .padding(bezel)
+            .background(
+                RoundedRectangle(cornerRadius: 44 + bezel, style: .continuous)
+                    .fill(Color(white: 0.13))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 44 + bezel, style: .continuous)
+                    .stroke(Color(white: 0.28), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.6), radius: 24, y: 10)
     }
 }

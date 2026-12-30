@@ -67,26 +67,34 @@ public struct ActivityScreen: View {
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                title
-                nameField
-                times
-                days
-                leadTime
-                apps
+        VStack(spacing: 0) {
+            ModalBar(
+                title: draft.name.isEmpty ? "New activity" : draft.name,
+                cancel: onCancel,
+                confirm: confirm
+            )
+            .padding(.horizontal, 16)
 
-                // Reserves its line so the form does not jump when a problem
-                // appears or clears.
-                Text(problems.first?.said ?? " ")
-                    .font(Token.sans(13))
-                    .foregroundStyle(Token.accent)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 17, alignment: .leading)
+            Rectangle().fill(Token.rule).frame(height: 1)
 
-                save
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    nameField
+                    times
+                    days
+                    leadTime
+                    apps
+
+                    // Reserves its line so the form does not jump when a problem
+                    // appears or clears.
+                    Text(problems.first?.said ?? " ")
+                        .font(Token.sans(13))
+                        .foregroundStyle(Token.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 17, alignment: .leading)
+                }
+                .padding(Token.screenPadding)
             }
-            .padding(Token.screenPadding)
         }
         .background(Token.ground)
         .environment(\.colorScheme, .dark)
@@ -95,27 +103,15 @@ public struct ActivityScreen: View {
         .onChange(of: until) { _ in commit() }
     }
 
-    // MARK: - Parts
-
-    private var title: some View {
-        HStack(spacing: 12) {
-            Button(action: onCancel) {
-                Image(systemName: "chevron.left")
-                    .font(Token.sans(17))
-                    .foregroundStyle(Token.textMuted)
-                    .frame(width: Token.minimumTouchTarget,
-                           height: Token.minimumTouchTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
-
-            Text(draft.name.isEmpty ? "New activity" : draft.name)
-                .font(Token.sans(22, .semibold))
-                .foregroundStyle(Token.text)
+    /// Save, if the schedule will have it. The form says why when it will not.
+    private func confirm() {
+        if commit().isEmpty {
+            commitSave(draft)
+            onSave()
         }
-        .padding(.leading, -12)
     }
+
+    // MARK: - Parts
 
     private var nameField: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -307,26 +303,6 @@ public struct ActivityScreen: View {
                 .foregroundStyle(Token.textFaint)
                 .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private var save: some View {
-        Button {
-            if commit().isEmpty {
-                commitSave(draft)
-                onSave()
-            }
-        } label: {
-            Text("Save")
-                .font(Token.sans(15, .semibold))
-                .foregroundStyle(Token.ground)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(
-                    RoundedRectangle(cornerRadius: Token.radius)
-                        .fill(Token.accent)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: Token.radius))
-        }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Keeping the draft honest

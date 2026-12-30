@@ -22,9 +22,27 @@ public struct TodayScreen: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            header
+        VStack(alignment: .leading, spacing: 0) {
+            NavBar(title: store.today.name, subtitle: count) {
+                AddButton(action: add)
+            }
+            .padding(.horizontal, Token.screenPadding)
+            .padding(.top, 10)
+            .padding(.bottom, 18)
 
+            ScrollView {
+                day
+                    .padding(.horizontal, Token.screenPadding)
+                    .padding(.bottom, Token.screenPadding)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Token.ground)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var day: some View {
+        VStack(alignment: .leading, spacing: 18) {
             if store.todaysActivities.isEmpty {
                 nothingToday
             } else {
@@ -45,38 +63,8 @@ public struct TodayScreen: View {
                 Rectangle().fill(Token.rule).frame(height: 1)
                 yesterday
             }
-
-            Spacer(minLength: 0)
-
-            Button(action: add) {
-                Text("Add an activity")
-                    .font(Token.sans(15))
-                    .foregroundStyle(Token.text)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Token.radius)
-                            .stroke(Token.border, lineWidth: 1)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: Token.radius))
-            }
-            .buttonStyle(.plain)
         }
-        .padding(Token.screenPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Token.ground)
-        .environment(\.colorScheme, .dark)
-    }
-
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(store.today.name)
-                .font(Token.sans(30, .semibold))
-                .foregroundStyle(Token.text)
-            Spacer()
-            Text(count)
-                .font(Token.sans(14))
-                .foregroundStyle(Token.textMuted)
-        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private var count: String {

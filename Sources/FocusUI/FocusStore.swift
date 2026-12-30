@@ -84,6 +84,21 @@ public final class FocusStore: ObservableObject {
     // MARK: - Changing the schedule
 
     @discardableResult
+    /// A new activity, starting on the next whole hour.
+    ///
+    /// Nearly always closer to what someone wants than midnight, and it means
+    /// the form opens with every field already plausible rather than empty.
+    public func newActivity() -> Activity {
+        let start = timeNow.adding(minutes: 60 - timeNow.minute)
+        return Activity(
+            name: "",
+            start: start,
+            end: start.adding(minutes: 60),
+            days: [today],
+            leadMinutes: 30
+        )
+    }
+
     public func save(_ activity: Activity) -> [Schedule.Problem] {
         var working = schedule
         let problems = working.save(activity)
