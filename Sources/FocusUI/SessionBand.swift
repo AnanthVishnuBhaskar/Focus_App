@@ -69,7 +69,7 @@ public struct SessionBandAxis: View {
             Spacer()
             Text(trailing)
         }
-        .font(Token.mono(11))
-        .foregroundStyle(Token.textDim)
+        .font(Token.mono(12))
+        .foregroundStyle(Token.textMuted)
     }
 }

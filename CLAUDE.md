@@ -188,11 +188,17 @@ it is given a `contentShape`. That one is not the harness. It would have shipped
 - Patterns in History need **four observations** before they are shown at all,
   and a lead time appears only when there is a second one to compare against.
 - 12-hour times with AM/PM throughout. The Declare fields accept either form.
-- **Anything carrying information clears 4.5:1 against its background.**
-  `textFaint` measures 2.26:1 on `ground` and is therefore decoration, not text —
-  it had been carrying the lead time and app count on every day row. `danger` is
-  a fill that takes `text` on top of it (5.55:1); `dangerText` is the same hue
-  lifted for use as words on `ground` (5.16:1). They are not interchangeable.
+- **Anything carrying information clears 4.5:1 against its background.** This
+  palette has **three** legible greys, not five: `text`, `textSecondary`
+  (10.28:1) and `textMuted` (4.99:1). `textDim` is 3.29:1 and `textFaint`
+  2.26:1 — both are fills, never words, whatever their names suggest, and the
+  3:1 allowance does not rescue them because it starts at 18pt. Lifting
+  `textDim` does not help either: the same hue has to reach `#87806D` to clear
+  the floor, which is 4.64:1 against `textMuted`'s 4.99:1 and no longer a step.
+  Between them they had been carrying day-chip letters, the lead time and app
+  count on every row, and the note explaining why shielding is absent.
+  `danger` is a fill that takes `text` on top of it (5.55:1); `dangerText` is
+  the same hue lifted for words on `ground` (5.16:1). Not interchangeable.
 
 ## Working with the user
 

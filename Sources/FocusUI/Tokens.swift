@@ -30,11 +30,22 @@ public enum Token {
     public static let textSecondary = Color(hex: 0xC8C2B4)
     public static let textMuted = Color(hex: 0x8C8577)
 
-    /// Axis marks and inactive rows. For 12pt and up on `ground` only —
-    /// never on `surface`, where it fails contrast.
+    // The two below are **not text colours**, whatever their names suggest.
+    // Measured against `ground`, textDim is 3.29:1 and textFaint 2.26:1, where
+    // the floor for text is 4.5:1 — and the 3:1 allowance applies only from
+    // 18pt, or 14pt bold, which nothing here is. They were carrying day-chip
+    // letters, the "nothing yet" state and the note explaining why shielding is
+    // absent; all of that now uses textMuted.
+    //
+    // Lifting them does not help: the same hue has to reach #87806D to clear
+    // the floor, which is 4.64:1 against textMuted's 4.99:1 — no longer a step.
+    // This palette has three legible greys, not five. Use them for marks and
+    // fills that carry no information.
+
+    /// Unlit marks and rules. Never words.
     public static let textDim = Color(hex: 0x6E6859)
 
-    /// Footnotes on the lock screen.
+    /// The faintest fill in the set. Never words.
     public static let textFaint = Color(hex: 0x55503F)
 
     /// A kept minute, the primary action, the app mark. The only accent there

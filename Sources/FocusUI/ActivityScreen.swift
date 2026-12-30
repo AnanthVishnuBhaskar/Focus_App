@@ -110,6 +110,10 @@ public struct ActivityScreen: View {
                 }
                 .padding(Token.screenPadding)
             }
+            // On a phone the keyboard covers half this form and there was no
+            // way to put it away: tapping outside a TextField does not dismiss
+            // it in SwiftUI. Dragging the form down now does.
+            .scrollDismissesKeyboard(.interactively)
         }
         .background(Token.ground)
         .environment(\.colorScheme, .dark)
@@ -228,7 +232,7 @@ public struct ActivityScreen: View {
                     } label: {
                         Text(day.initial)
                             .font(Token.mono(12))
-                            .foregroundStyle(on ? Token.accent : Token.textDim)
+                            .foregroundStyle(on ? Token.accent : Token.textMuted)
                             .frame(maxWidth: .infinity, minHeight: 34)
                             .background(
                                 RoundedRectangle(cornerRadius: Token.radius)
@@ -268,7 +272,7 @@ public struct ActivityScreen: View {
                     } label: {
                         Text(label(for: minutes))
                             .font(Token.mono(12))
-                            .foregroundStyle(on ? Token.accent : Token.textDim)
+                            .foregroundStyle(on ? Token.accent : Token.textMuted)
                             .frame(maxWidth: .infinity, minHeight: 34)
                             .background(
                                 RoundedRectangle(cornerRadius: Token.radius)
@@ -289,8 +293,8 @@ public struct ActivityScreen: View {
 
             Text("Set per activity: the warning that suits sitting down to "
                  + "write is not the one that suits going for a run.")
-                .font(Token.sans(12))
-                .foregroundStyle(Token.textFaint)
+                .font(Token.sans(13))
+                .foregroundStyle(Token.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -313,7 +317,7 @@ public struct ActivityScreen: View {
             if draft.shieldedApps.isEmpty {
                 Text("Nothing yet.")
                     .font(Token.sans(14))
-                    .foregroundStyle(Token.textDim)
+                    .foregroundStyle(Token.textMuted)
             } else {
                 Text(draft.shieldedApps.joined(separator: ", "))
                     .font(Token.sans(14))
@@ -327,8 +331,8 @@ public struct ActivityScreen: View {
             // cannot work.
             Text("Choosing apps needs Apple's Screen Time permission, which "
                  + "this build does not have yet.")
-                .font(Token.sans(12))
-                .foregroundStyle(Token.textFaint)
+                .font(Token.sans(13))
+                .foregroundStyle(Token.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
