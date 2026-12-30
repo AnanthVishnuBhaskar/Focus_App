@@ -22,12 +22,14 @@ and committed.
    `ContentView.swift` → *Move to Trash*. The template's `FocusApp.swift` holds
    its own `@main`, and two of those do not compile.
 
-3. **Add the real source.** Drag the repo's `App` folder onto the project, with
-   *Create groups* and *Add to target: Focus* ticked. Do not copy the files —
-   untick *Copy items if needed*, so the repo stays the one source. This brings
-   `Assets.xcassets` with it, so the app gets its icon; if Xcode made its own
-   `Assets.xcassets` as well, delete that one and set *Build Settings →
-   Asset Catalog App Icon Set Name* to `AppIcon`.
+3. **Add the real source.** Drag **`App/FocusApp.swift`** and
+   **`App/Assets.xcassets`** onto the project — those two, not the whole `App`
+   folder, which would add this README as a bundle resource. Tick *Create
+   groups* and *Add to target: Focus*, and **untick *Copy items if needed*** so
+   the repo stays the one source.
+
+   If Xcode made its own `Assets.xcassets` as well, delete that one, or the two
+   icon sets collide and the build fails on a duplicate `AppIcon`.
 
 4. **Add the package.** Project → *Package Dependencies* → **+** → *Add Local…*
    → choose the repository root, the folder holding `Package.swift`. Xcode
