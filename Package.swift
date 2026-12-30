@@ -21,8 +21,10 @@ let package = Package(
         // only for the completion rule, which is vector-tested against the
         // Python reference and must not be reimplemented here.
         .target(name: "FocusKit", dependencies: ["FocusCore"]),
-        .target(name: "FocusUI", dependencies: ["FocusCore"]),
-        .executableTarget(name: "FocusDemo", dependencies: ["FocusCore", "FocusUI"]),
+        // The screens. FocusKit is the product's model; FocusCore comes with
+        // it for the completion rule's own types.
+        .target(name: "FocusUI", dependencies: ["FocusKit", "FocusCore"]),
+        .executableTarget(name: "FocusDemo", dependencies: ["FocusKit", "FocusUI"]),
         .testTarget(name: "FocusKitTests", dependencies: ["FocusKit", "FocusCore"]),
 
         .testTarget(

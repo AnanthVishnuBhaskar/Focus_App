@@ -1,128 +1,78 @@
-import SwiftUI
 import Combine
-import FocusCore
+import SwiftUI
+import FocusKit
 import FocusUI
 
-/// A desk-side look at every surface, so they can be judged before there is an
-/// iOS app to put them in. `swift run FocusDemo` on a Mac.
+/// A macOS window to look at the screens in while they are being built.
 ///
-/// Scaffolding, not product: delete it once the real app target can show the
-/// same screens.
+/// Not the product. The product is an iPhone app that reminds and enforces,
+/// neither of which a Mac can do — this exists so the screens can be seen
+/// without an iPhone, a provisioning profile and a cable.
 @main
 struct FocusDemoApp: App {
     var body: some Scene {
-        WindowGroup("Focus — screens") {
-            DemoView()
-        }
-        .defaultSize(width: 1340, height: 1020)
-    }
-}
-
-struct DemoView: View {
-    @State private var elapsed = 0
-    @State private var running = false
-
-    private let tick = Timer.publish(every: 0.11, on: .main, in: .common).autoconnect()
-    private let samples = sampleHeldSession()
-
-    private var verdict: SessionVerdict {
-        CompletionRule.classify(samples: samples, shieldBypassed: false, windowMinutes: 60)
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                group("In the app") {
-                    PhoneFrame("Today") { TodayScreen() }
-                    PhoneFrame("Declare") { DeclareScreen() }
-                    PhoneFrame("The window") { WindowScreen(elapsed: elapsed) }
-                    PhoneFrame("Close") { CloseScreen(verdict: verdict, samples: samples) }
-                    PhoneFrame("History") {
-                        HistoryScreen(
-                            nights: sampleNights(),
-                            patterns: samplePatterns(),
-                            suggestion: "Thursday at seven hasn't worked since October. Half eight looks better."
-                        )
-                    }
-                }
-
-                group("Drawn by iOS, not by us") {
-                    PhoneFrame("Nudge") {
-                        NotificationPreview(copy: .nudge(minutesOut: 25, startsAt: "seven"))
-                    }
-                    PhoneFrame("Move offer") {
-                        NotificationPreview(
-                            copy: .moveOffer(
-                                proposed: "20:00",
-                                reason: "You're 40 minutes out, and you usually need a quarter of an hour to settle. Eight works most Wednesdays."
-                            ),
-                            clock: "18:48"
-                        )
-                    }
-                    PhoneFrame("Shield") {
-                        ShieldPreview(
-                            copy: .forApp(named: "Instagram", keptMinutes: elapsed, endsAt: "eight")
-                        )
-                    }
-                }
-
-                HStack(spacing: 14) {
-                    Button(running ? "Pause the hour" : "Run the hour") { running.toggle() }
-                    Button("Reset") {
-                        running = false
-                        elapsed = 0
-                    }
-                    Text("minute \(elapsed) of 60 — the band is the completion rule, drawn")
-                        .font(Token.mono(12))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.bottom, 8)
-            }
-            .padding(28)
-        }
-        .onReceive(tick) { _ in
-            guard running else { return }
-            if elapsed >= 60 { running = false } else { elapsed += 1 }
-        }
-    }
-
-    private func group<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(Token.sans(15, .medium))
-                .foregroundStyle(.secondary)
-            HStack(alignment: .top, spacing: 24) {
-                content()
-            }
+        WindowGroup("Focus") {
+            DemoRoot()
+                .frame(minWidth: 420, minHeight: 760)
         }
     }
 }
 
-/// A phone-sized window with its name above it.
-struct PhoneFrame<Content: View>: View {
-    private let title: String
-    private let content: Content
+private enum Showing {
+    case today
+    case editing(Activity)
+}
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
+private struct DemoRoot: View {
+
+    @StateObject private var store: FocusStore = {
+        let schedule = Samples.schedule()
+        return FocusStore(
+            schedule: schedule,
+            records: Samples.yesterday(for: schedule)
+        )
+    }()
+
+    @State private var showing: Showing = .today
+
+    /// The app follows the clock, so the demo has to tick or nothing ever
+    /// changes on screen.
+    private let clock = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(Token.sans(13, .medium))
-                .foregroundStyle(.secondary)
-            content
-                .frame(width: 390, height: 844)
-                .clipShape(RoundedRectangle(cornerRadius: 28))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 28)
-                        .stroke(Token.border, lineWidth: 1)
+        Group {
+            switch showing {
+            case .today:
+                TodayScreen(
+                    store: store,
+                    open: { showing = .editing($0) },
+                    add: { showing = .editing(blank()) }
                 )
+
+            case .editing(let activity):
+                ActivityScreen(
+                    store: store,
+                    activity: activity,
+                    onSave: { showing = .today },
+                    onCancel: { showing = .today }
+                )
+            }
         }
+        .onReceive(clock) { now in
+            store.now = now
+        }
+    }
+
+    /// A new activity starts an hour from now, which is nearly always closer to
+    /// what someone wants than midnight.
+    private func blank() -> Activity {
+        let start = store.timeNow.adding(minutes: 60 - store.timeNow.minute)
+        return Activity(
+            name: "",
+            start: start,
+            end: start.adding(minutes: 60),
+            days: [store.today],
+            leadMinutes: 30
+        )
     }
 }
