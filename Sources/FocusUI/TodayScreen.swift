@@ -57,6 +57,7 @@ public struct TodayScreen: View {
                         RoundedRectangle(cornerRadius: Token.radius)
                             .stroke(Token.border, lineWidth: 1)
                     )
+                    .contentShape(RoundedRectangle(cornerRadius: Token.radius))
             }
             .buttonStyle(.plain)
         }
@@ -166,6 +167,10 @@ struct ActivityRow: View {
             RoundedRectangle(cornerRadius: Token.radius)
                 .fill(standing == "now" ? Token.surface : Color.clear)
         )
+        // Only the running row has a filled background, and a clear fill catches
+        // nothing: without this, tapping an upcoming activity worked on the text
+        // and nowhere else.
+        .contentShape(RoundedRectangle(cornerRadius: Token.radius))
         .opacity(standing == "done" ? 0.5 : 1)
     }
 

@@ -104,6 +104,7 @@ public struct ActivityScreen: View {
                     .foregroundStyle(Token.textMuted)
                     .frame(width: Token.minimumTouchTarget,
                            height: Token.minimumTouchTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back")
@@ -201,6 +202,10 @@ public struct ActivityScreen: View {
                                 RoundedRectangle(cornerRadius: Token.radius)
                                     .stroke(on ? Token.accent : Token.rule, lineWidth: 1)
                             )
+                            // Color.clear draws nothing and catches nothing, so
+                            // an unselected chip had no interior to click: only
+                            // the glyph and the hairline border were live.
+                            .contentShape(RoundedRectangle(cornerRadius: Token.radius))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(day.name)
@@ -237,6 +242,10 @@ public struct ActivityScreen: View {
                                 RoundedRectangle(cornerRadius: Token.radius)
                                     .stroke(on ? Token.accent : Token.rule, lineWidth: 1)
                             )
+                            // Color.clear draws nothing and catches nothing, so
+                            // an unselected chip had no interior to click: only
+                            // the glyph and the hairline border were live.
+                            .contentShape(RoundedRectangle(cornerRadius: Token.radius))
                     }
                     .buttonStyle(.plain)
                 }
@@ -290,8 +299,7 @@ public struct ActivityScreen: View {
 
     private var save: some View {
         Button {
-            commit()
-            if problems.isEmpty {
+            if commit().isEmpty {
                 commitSave(draft)
                 onSave()
             }
@@ -302,36 +310,50 @@ public struct ActivityScreen: View {
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
                     RoundedRectangle(cornerRadius: Token.radius)
-                        .fill(problems.isEmpty ? Token.accent : Token.rule)
+                        .fill(Token.accent)
                 )
+                .contentShape(RoundedRectangle(cornerRadius: Token.radius))
         }
         .buttonStyle(.plain)
-        .disabled(!problems.isEmpty)
     }
 
     // MARK: - Keeping the draft honest
 
+    /// Adds or removes a day, and puts it back only if *that* is what caused a
+    /// collision. Judging it on every problem meant a draft that was already
+    /// too long, or already clashing on another day, refused every day button
+    /// for a reason that had nothing to do with days.
     private func toggle(_ day: Weekday) {
-        var days = draft.days
-        if days.contains(day) { days.remove(day) } else { days.insert(day) }
+        let clashedBefore = collides(validate(draft))
 
         let was = draft.days
-        draft.days = days
-        let found = validate(draft)
-        if found.isEmpty {
-            problems = []
-        } else {
-            draft.days = was          // a clashing day is not taken
-            problems = found
+        if draft.days.contains(day) { draft.days.remove(day) } else { draft.days.insert(day) }
+
+        if collides(validate(draft)) && !clashedBefore {
+            draft.days = was          // this day is the one that broke it
+        }
+        problems = validate(draft)
+    }
+
+    private func collides(_ problems: [Schedule.Problem]) -> Bool {
+        problems.contains { problem in
+            if case .collides = problem { return true }
+            return false
         }
     }
 
     /// Reads the pickers into the draft and asks the schedule what is wrong.
     /// Nothing is saved here; the person is only told.
-    private func commit() {
+    /// Reads the pickers into the draft and checks it. Returns the verdict
+    /// rather than leaving the caller to read `problems` back: a @State write is
+    /// not reliably visible to the same closure that made it.
+    @discardableResult
+    private func commit() -> [Schedule.Problem] {
         draft.start = Self.time(from: from, calendar: calendar)
         draft.end = Self.time(from: until, calendar: calendar)
-        problems = validate(draft)
+        let found = validate(draft)
+        problems = found
+        return found
     }
 
     // MARK: - Dates in, times out
