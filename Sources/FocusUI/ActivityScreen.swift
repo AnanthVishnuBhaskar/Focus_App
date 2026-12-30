@@ -161,22 +161,33 @@ public struct ActivityScreen: View {
                 .font(Token.sans(14))
                 .foregroundStyle(Token.textMuted)
 
-            DatePicker("", selection: value, displayedComponents: .hourAndMinute)
-                .labelsHidden()
-                .environment(\.colorScheme, .dark)
+            // No box of our own around this. A DatePicker draws its own field --
+            // a bezel on macOS, a pill on iOS -- and wrapping it in a
+            // Token.surface rectangle produced two nested rectangles, the inner
+            // one AppKit's and deaf to the dark theme. There is no supported way
+            // to suppress that chrome, so the native field *is* the field.
+            clock(value)
                 .tint(Token.accent)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: Token.radius)
-                        .fill(Token.surface)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Token.radius)
-                        .stroke(Token.border, lineWidth: 1)
-                )
+                .frame(minHeight: Token.minimumTouchTarget, alignment: .leading)
                 .accessibilityLabel(label)
         }
+        // Two equal columns, which the box used to give for free.
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The compact style is what makes this look right on a phone: a dark
+    /// rounded pill showing the time in the accent colour, tapped to open a
+    /// wheel. macOS has no compact style, and shows a stepper field.
+    @ViewBuilder
+    private func clock(_ value: Binding<Date>) -> some View {
+        #if os(iOS)
+        DatePicker("", selection: value, displayedComponents: .hourAndMinute)
+            .labelsHidden()
+            .datePickerStyle(.compact)
+        #else
+        DatePicker("", selection: value, displayedComponents: .hourAndMinute)
+            .labelsHidden()
+        #endif
     }
 
     private var days: some View {
