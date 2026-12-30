@@ -1,10 +1,16 @@
 import SwiftUI
 import FocusKit
 
-/// The day, as a list of what you said you would do.
+/// The home screen: what is happening, or about to.
 ///
-/// No band on today's rows. A session that has not run has nothing to draw, and
-/// an empty one says nothing while taking the space of something that would.
+/// It used to be a flat list of the day, every row weighted the same, with the
+/// thing that actually mattered sitting wherever the clock put it. The question
+/// this screen exists to answer is "what is next, and how long have I got" — so
+/// that is what it leads with, at a size you can read from across a room, and
+/// the rest of the day is a quieter list underneath.
+///
+/// No band on the day's rows. A session that has not run has nothing to draw,
+/// and an empty one says nothing while taking the space of something that would.
 public struct TodayScreen: View {
 
     @ObservedObject private var store: FocusStore
@@ -28,43 +34,22 @@ public struct TodayScreen: View {
             }
             .padding(.horizontal, Token.screenPadding)
             .padding(.top, 10)
-            .padding(.bottom, 18)
+            .padding(.bottom, 20)
 
             ScrollView {
-                day
-                    .padding(.horizontal, Token.screenPadding)
-                    .padding(.bottom, Token.screenPadding)
+                VStack(alignment: .leading, spacing: 26) {
+                    lead
+                    rest
+                    yesterday
+                }
+                .padding(.horizontal, Token.screenPadding)
+                .padding(.bottom, Token.screenPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Token.ground)
         .environment(\.colorScheme, .dark)
-    }
-
-    private var day: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if store.todaysActivities.isEmpty {
-                nothingToday
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(store.todaysActivities) { activity in
-                        Button { open(activity) } label: {
-                            ActivityRow(
-                                activity: activity,
-                                standing: store.standing(of: activity)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            if !store.yesterdaysSessions.isEmpty {
-                Rectangle().fill(Token.rule).frame(height: 1)
-                yesterday
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private var count: String {
@@ -73,82 +58,248 @@ public struct TodayScreen: View {
         return n == 1 ? "1 activity" : "\(n) activities"
     }
 
-    private var nothingToday: some View {
-        Text("Nothing set for today.")
-            .font(Token.sans(15))
-            .foregroundStyle(Token.textDim)
-            .padding(.vertical, 8)
+    // MARK: - The thing that matters
+
+    @ViewBuilder
+    private var lead: some View {
+        if let next = store.upNext {
+            Button { open(next) } label: {
+                hero(for: next)
+            }
+            .buttonStyle(.plain)
+        } else if store.todaysActivities.isEmpty {
+            emptyDay
+        } else {
+            dayBehindYou
+        }
     }
 
-    private var yesterday: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Yesterday")
-                .font(Token.sans(14, .medium))
+    private func hero(for activity: Activity) -> some View {
+        let standing = store.position(of: activity)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(activity.name)
+                .font(Token.sans(23, .semibold))
+                .foregroundStyle(Token.text)
+
+            Text(window(of: activity))
+                .font(Token.mono(13))
+                .foregroundStyle(Token.textSecondary)
+                .padding(.top, 5)
+
+            // The one place this screen raises its voice. A countdown is a
+            // quantity, so it is set in the monospaced face like every other
+            // number here, which also keeps it from jittering as it counts down.
+            Text(clockFace(standing))
+                .font(Token.mono(38, .medium))
+                .foregroundStyle(Token.accent)
+                .padding(.top, 18)
+
+            Text(caption(standing))
+                .font(Token.sans(14))
                 .foregroundStyle(Token.textMuted)
+                .padding(.top, 2)
 
-            ForEach(store.yesterdaysSessions) { session in
-                HStack(spacing: 12) {
-                    Text(session.activityName)
-                        .font(Token.mono(11))
-                        .foregroundStyle(Token.textDim)
-                        .frame(width: 56, alignment: .leading)
-                        .lineLimit(1)
+            Rectangle()
+                .fill(Token.rule)
+                .frame(height: 1)
+                .padding(.top, 18)
 
-                    SessionBand(record: session, height: 14)
+            Text(terms(of: activity, standing: standing))
+                .font(Token.sans(13))
+                .foregroundStyle(Token.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Token.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(standing.isRunning ? Token.accent.opacity(0.5) : Token.border,
+                        lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
 
-                    Text("\(session.percentage)%")
-                        .font(Token.mono(11))
-                        .foregroundStyle(session.held ? Token.textMuted : Token.textDim)
-                        .frame(width: 38, alignment: .trailing)
+    private func window(of activity: Activity) -> String {
+        "\(activity.start.spoken) – \(activity.end.spoken)  ·  \(activity.durationMinutes) min"
+    }
+
+    private func clockFace(_ standing: Standing) -> String {
+        switch standing {
+        case .running(let left): return FocusStore.spoken(minutes: left)
+        case .coming(let away): return FocusStore.spoken(minutes: away)
+        case .done, .unplaced: return "—"
+        }
+    }
+
+    private func caption(_ standing: Standing) -> String {
+        switch standing {
+        case .running: return "left to run"
+        case .coming: return "until it starts"
+        case .done, .unplaced: return "done"
+        }
+    }
+
+    /// What the person agreed to, said back to them: how many apps go away, and
+    /// when they will be told. Both are the whole product, so the card says
+    /// them rather than making the form the only place they appear.
+    private func terms(of activity: Activity, standing: Standing) -> String {
+        var parts: [String] = []
+
+        switch activity.shieldedApps.count {
+        case 0: parts.append("nothing goes away")
+        case 1: parts.append(standing.isRunning ? "1 app is away" : "1 app goes away")
+        case let n: parts.append(standing.isRunning ? "\(n) apps are away" : "\(n) apps go away")
+        }
+
+        if case .coming = standing, let remindsAt = activity.remindsAt {
+            parts.append("reminded at \(remindsAt.spoken)")
+        }
+
+        return parts.joined(separator: "  ·  ")
+    }
+
+    private var emptyDay: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Nothing set for \(store.today.name.lowercased()).")
+                .font(Token.sans(17))
+                .foregroundStyle(Token.text)
+
+            Text("Declare an activity and the phone will remind you, put the apps you name out of reach while it runs, and tell you afterwards how it went.")
+                .font(Token.sans(14))
+                .foregroundStyle(Token.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var dayBehindYou: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("That's the day.")
+                .font(Token.sans(17))
+                .foregroundStyle(Token.text)
+
+            Text("Nothing else is set for \(store.today.name.lowercased()).")
+                .font(Token.sans(14))
+                .foregroundStyle(Token.textMuted)
+        }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: - The rest of the day
+
+    @ViewBuilder
+    private var rest: some View {
+        let others = store.todaysActivities.filter { $0.id != store.upNext?.id }
+
+        if !others.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Also today")
+                    .font(Token.sans(14, .medium))
+                    .foregroundStyle(Token.textMuted)
+                    .padding(.bottom, 6)
+
+                ForEach(others) { activity in
+                    Button { open(activity) } label: {
+                        ActivityRow(
+                            activity: activity,
+                            standing: store.standing(of: activity)
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
             }
+        }
+    }
 
-            // Only said when there is something to explain. A clean day needs
-            // no caption, and a permanent one is noise.
-            if store.yesterdaysSessions.contains(where: { $0.keptMinutes < $0.usableMinutes }) {
-                Text("Dark means you opened something you'd put away.")
-                    .font(Token.mono(11))
-                    .foregroundStyle(Token.textFaint)
-                    .padding(.top, 2)
+    // MARK: - Yesterday
+
+    @ViewBuilder
+    private var yesterday: some View {
+        if !store.yesterdaysSessions.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Rectangle()
+                    .fill(Token.rule)
+                    .frame(height: 1)
+                    .padding(.bottom, 6)
+
+                Text("Yesterday")
+                    .font(Token.sans(14, .medium))
+                    .foregroundStyle(Token.textMuted)
+
+                ForEach(store.yesterdaysSessions) { session in
+                    HStack(spacing: 12) {
+                        Text(session.activityName)
+                            .font(Token.sans(13))
+                            .foregroundStyle(Token.textSecondary)
+                            .frame(width: 64, alignment: .leading)
+                            .lineLimit(1)
+
+                        SessionBand(record: session, height: 16)
+
+                        Text("\(session.percentage)%")
+                            .font(Token.mono(13, .medium))
+                            .foregroundStyle(session.held ? Token.textSecondary : Token.textMuted)
+                            .frame(width: 42, alignment: .trailing)
+                    }
+                }
+
+                // Only said when there is something to explain. A clean day
+                // needs no caption, and a permanent one is noise.
+                if store.yesterdaysSessions.contains(where: { $0.keptMinutes < $0.usableMinutes }) {
+                    Text("Dark means you opened something you'd put away.")
+                        .font(Token.sans(12))
+                        .foregroundStyle(Token.textMuted)
+                        .padding(.top, 2)
+                }
             }
         }
     }
 }
 
-/// One row of the day: the time, then everything else.
+private extension Standing {
+    var isRunning: Bool {
+        if case .running = self { return true }
+        return false
+    }
+}
+
+/// One row of the quieter list: the time, the name, and where it sits.
 ///
-/// A grid rather than a stack with a margin, so the second line cannot drift
-/// out of line with the name above it when the time's width changes.
+/// One line, not two. The second line carried the lead time and the app count in
+/// 11pt monospaced `textFaint`, which is about two to one against this
+/// background — present in the layout and not readable on a phone. What it said
+/// now belongs to the card at the top, where there is room to say it plainly.
 struct ActivityRow: View {
+
     let activity: Activity
     let standing: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 11) {
+        HStack(spacing: 14) {
             Text(activity.start.spoken)
-                .font(Token.mono(12))
-                .foregroundStyle(Token.textDim)
-                .frame(width: 68, alignment: .leading)
+                .font(Token.mono(14))
+                .foregroundStyle(Token.textSecondary)
+                .frame(width: 74, alignment: .leading)
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 11) {
-                    Text(activity.name)
-                        .font(Token.sans(16))
-                        .foregroundStyle(Token.text)
-                    Spacer(minLength: 0)
-                    if let standing {
-                        Text(standing)
-                            .font(Token.sans(12))
-                            .foregroundStyle(standing == "now" ? Token.accent : Token.textDim)
-                    }
-                }
+            Text(activity.name)
+                .font(Token.sans(16))
+                .foregroundStyle(Token.text)
 
-                Text(summary)
-                    .font(Token.mono(11))
-                    .foregroundStyle(Token.textFaint)
+            Spacer(minLength: 8)
+
+            if let standing {
+                Text(standing)
+                    .font(Token.sans(13))
+                    .foregroundStyle(standing == "now" ? Token.accent : Token.textMuted)
             }
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 13)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
@@ -159,24 +310,6 @@ struct ActivityRow: View {
         // nothing: without this, tapping an upcoming activity worked on the text
         // and nowhere else.
         .contentShape(RoundedRectangle(cornerRadius: Token.radius))
-        .opacity(standing == "done" ? 0.5 : 1)
-    }
-
-    private var summary: String {
-        var parts = ["\(activity.durationMinutes) min"]
-        parts.append(activity.leadMinutes == 0 ? "no warning" : "\(spokenLead) before")
-        parts.append(activity.shieldedApps.count == 1
-            ? "1 app"
-            : "\(activity.shieldedApps.count) apps")
-        return parts.joined(separator: "  ·  ")
-    }
-
-    private var spokenLead: String {
-        switch activity.leadMinutes {
-        case ..<60: return "\(activity.leadMinutes) minutes"
-        case 60: return "an hour"
-        case 120: return "two hours"
-        default: return "\(activity.leadMinutes / 60) hours"
-        }
+        .opacity(standing == "done" ? 0.45 : 1)
     }
 }

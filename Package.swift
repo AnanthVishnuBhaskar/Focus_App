@@ -3,9 +3,12 @@ import PackageDescription
 
 let package = Package(
     name: "FocusCore",
+    // iOS 17 / macOS 14 for the scroll-position and scroll-target APIs the time
+    // wheel is built on. Family Controls needs iOS 16 at the least, so nothing
+    // the product depends on is lost by asking for one more.
     platforms: [
-        .iOS(.v16),
-        .macOS(.v13)
+        .iOS(.v17),
+        .macOS(.v14)
     ],
     products: [
         .library(name: "FocusCore", targets: ["FocusCore"]),

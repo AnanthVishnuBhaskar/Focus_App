@@ -63,22 +63,65 @@ public final class FocusStore: ObservableObject {
     /// is nearly a full day since yesterday's. A session that runs past
     /// midnight is the one case that needs the wrap, and it gets it explicitly.
     public func standing(of activity: Activity) -> String? {
+        switch position(of: activity) {
+        case .running:
+            return "now"
+        case .done:
+            return "done"
+        case .coming(let away):
+            return "in " + Self.spoken(minutes: away)
+        case .unplaced:
+            return nil
+        }
+    }
+
+    /// The same reading as a number, for a surface that wants to size or count
+    /// with it rather than print it.
+    ///
+    /// `standing(of:)` is derived from this rather than repeating the
+    /// arithmetic. The reading was checked case by case against the prototype
+    /// and there must be one of it.
+    public func position(of activity: Activity) -> Standing {
         let minute = timeNow.minutes
         let start = activity.start.minutes
         let end = start + activity.durationMinutes      // may run past midnight
 
-        if minute >= start && minute < end { return "now" }
-        if end > TimeOfDay.minutesInDay && minute < end - TimeOfDay.minutesInDay { return "now" }
-        if end <= TimeOfDay.minutesInDay && minute >= end { return "done" }
+        if minute >= start && minute < end {
+            return .running(minutesLeft: end - minute)
+        }
+        if end > TimeOfDay.minutesInDay && minute < end - TimeOfDay.minutesInDay {
+            return .running(minutesLeft: end - TimeOfDay.minutesInDay - minute)
+        }
+        if end <= TimeOfDay.minutesInDay && minute >= end {
+            return .done
+        }
 
         let until = start - minute
-        guard until > 0 else { return nil }
+        guard until > 0 else { return .unplaced }
+        return .coming(minutesAway: until)
+    }
 
-        if until < 60 { return "in \(until) min" }
+    /// The one the screen should lead with: whatever is running, or the next
+    /// thing coming. Nil once the day is behind you.
+    public var upNext: Activity? {
+        if let running = runningNow { return running }
 
-        let hours = until / 60
-        let minutes = until % 60
-        return minutes == 0 ? "in \(hours) h" : "in \(hours) h \(minutes) min"
+        return todaysActivities
+            .compactMap { activity -> (Activity, Int)? in
+                guard case .coming(let away) = position(of: activity) else { return nil }
+                return (activity, away)
+            }
+            .min { $0.1 < $1.1 }?
+            .0
+    }
+
+    /// "45 min", "2 h", "2 h 31 min". No leading preposition, so a caller can
+    /// put it after "in", after "for", or on its own.
+    public static func spoken(minutes: Int) -> String {
+        if minutes < 60 { return "\(minutes) min" }
+        let hours = minutes / 60
+        let rest = minutes % 60
+        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
     }
 
     // MARK: - Changing the schedule
@@ -139,4 +182,16 @@ public final class FocusStore: ObservableObject {
             .filter { $0.date >= start && $0.date < end }
             .sorted { $0.date < $1.date }
     }
+}
+
+/// Where an activity sits relative to now.
+public enum Standing: Equatable, Sendable {
+    case running(minutesLeft: Int)
+    case coming(minutesAway: Int)
+    case done
+
+    /// Not on the day's clock at all — the start has passed but the end has not
+    /// been reached by the along-the-day reading, which happens only for a
+    /// session that wraps midnight and is read on the wrong side of it.
+    case unplaced
 }

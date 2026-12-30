@@ -24,11 +24,13 @@ public struct ActivityScreen: View {
     private let onCancel: () -> Void
 
     @State private var draft: Activity
-    @State private var from: Date
-    @State private var until: Date
     @State private var problems: [Schedule.Problem] = []
 
-    private let calendar = Calendar.current
+    /// Which wheel is open, if either. One at a time: two drums at once is most
+    /// of the form, and an iPhone only ever shows one.
+    @State private var openWheel: Field?
+
+    private enum Field { case from, until }
 
     public init(
         activity: Activity,
@@ -42,8 +44,6 @@ public struct ActivityScreen: View {
         self.onSave = onSave
         self.onCancel = onCancel
         _draft = State(initialValue: activity)
-        _from = State(initialValue: Self.date(from: activity.start))
-        _until = State(initialValue: Self.date(from: activity.end))
     }
 
     /// The common case: a form backed by the store.
@@ -99,8 +99,10 @@ public struct ActivityScreen: View {
         .background(Token.ground)
         .environment(\.colorScheme, .dark)
         .onAppear { problems = validate(draft) }
-        .onChange(of: from) { _ in commit() }
-        .onChange(of: until) { _ in commit() }
+        // Two-parameter form: the single-parameter one is deprecated from iOS 17,
+        // which the package now asks for.
+        .onChange(of: draft.start) { _, _ in problems = validate(draft) }
+        .onChange(of: draft.end) { _, _ in problems = validate(draft) }
     }
 
     /// Save, if the schedule will have it. The form says why when it will not.
@@ -141,49 +143,60 @@ public struct ActivityScreen: View {
     }
 
     private var times: some View {
-        HStack(alignment: .top, spacing: 12) {
-            timeField("From", $from)
-            timeField("Until", $until)
+        VStack(spacing: 0) {
+            timeRow("From", draft.start, field: .from)
+
+            if openWheel == .from {
+                TimeWheel(time: $draft.start)
+                    .padding(.bottom, 6)
+            }
+
+            Rectangle().fill(Token.rule).frame(height: 1)
+
+            timeRow("Until", draft.end, field: .until)
+
+            if openWheel == .until {
+                TimeWheel(time: $draft.end)
+                    .padding(.bottom, 6)
+            }
         }
+        .background(
+            RoundedRectangle(cornerRadius: Token.radius)
+                .fill(Token.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Token.radius)
+                .stroke(Token.border, lineWidth: 1)
+        )
     }
 
-    /// The system's picker, in a container that belongs to this app.
-    ///
-    /// Left to itself it draws as a light-mode control on a dark screen, which
-    /// is what made it look like a piece of a different application.
-    private func timeField(_ label: String, _ value: Binding<Date>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label)
-                .font(Token.sans(14))
-                .foregroundStyle(Token.textMuted)
+    /// The closed state: a word and a time, the time in the accent colour while
+    /// its wheel is open, so it is obvious which drum belongs to which row.
+    private func timeRow(
+        _ label: String,
+        _ time: TimeOfDay,
+        field: Field
+    ) -> some View {
+        Button {
+            openWheel = openWheel == field ? nil : field
+        } label: {
+            HStack {
+                Text(label)
+                    .font(Token.sans(16))
+                    .foregroundStyle(Token.text)
 
-            // No box of our own around this. A DatePicker draws its own field --
-            // a bezel on macOS, a pill on iOS -- and wrapping it in a
-            // Token.surface rectangle produced two nested rectangles, the inner
-            // one AppKit's and deaf to the dark theme. There is no supported way
-            // to suppress that chrome, so the native field *is* the field.
-            clock(value)
-                .tint(Token.accent)
-                .frame(minHeight: Token.minimumTouchTarget, alignment: .leading)
-                .accessibilityLabel(label)
+                Spacer(minLength: 12)
+
+                Text(time.spoken)
+                    .font(Token.mono(16, .medium))
+                    .foregroundStyle(openWheel == field ? Token.accent : Token.textSecondary)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        // Two equal columns, which the box used to give for free.
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The compact style is what makes this look right on a phone: a dark
-    /// rounded pill showing the time in the accent colour, tapped to open a
-    /// wheel. macOS has no compact style, and shows a stepper field.
-    @ViewBuilder
-    private func clock(_ value: Binding<Date>) -> some View {
-        #if os(iOS)
-        DatePicker("", selection: value, displayedComponents: .hourAndMinute)
-            .labelsHidden()
-            .datePickerStyle(.compact)
-        #else
-        DatePicker("", selection: value, displayedComponents: .hourAndMinute)
-            .labelsHidden()
-        #endif
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label) \(time.spoken)")
     }
 
     private var days: some View {
@@ -323,32 +336,17 @@ public struct ActivityScreen: View {
         problems = validate(draft)
     }
 
-    /// Reads the pickers into the draft and asks the schedule what is wrong.
-    /// Nothing is saved here; the person is only told.
-    /// Reads the pickers into the draft and checks it. Returns the verdict
-    /// rather than leaving the caller to read `problems` back: a @State write is
-    /// not reliably visible to the same closure that made it.
+    /// Asks the schedule what is wrong, and returns the verdict rather than
+    /// leaving the caller to read `problems` back: a @State write is not
+    /// reliably visible to the same closure that made it.
+    ///
+    /// It used to copy two Dates into the draft first. The wheels write straight
+    /// to the draft, so there is nothing left to gather.
     @discardableResult
     private func commit() -> [Schedule.Problem] {
-        draft.start = Self.time(from: from, calendar: calendar)
-        draft.end = Self.time(from: until, calendar: calendar)
         let found = validate(draft)
         problems = found
         return found
     }
 
-    // MARK: - Dates in, times out
-
-    private static func date(from time: TimeOfDay) -> Date {
-        let calendar = Calendar.current
-        let midnight = calendar.startOfDay(for: Date())
-        return calendar.date(
-            byAdding: .minute, value: time.minutes, to: midnight
-        ) ?? midnight
-    }
-
-    private static func time(from date: Date, calendar: Calendar) -> TimeOfDay {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return TimeOfDay(hour: parts.hour ?? 0, minute: parts.minute ?? 0)
-    }
 }
