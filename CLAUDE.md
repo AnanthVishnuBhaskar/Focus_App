@@ -36,9 +36,10 @@ input there is nothing to predict from, so it went. The model code still
 exists in `Sources/FocusCore` and `tools/reference/focus_reference.py` and is
 unused by the current product.
 
-**Still in the tree, out of step with the product:** `Sources/FocusUI` and
-`Sources/FocusCore` model the location design. `web/app.py` still serves a
-location-history analysis tool at `/`. `tools/reference/place_reference.py`,
+**Still in the tree, out of step with the product:** `Sources/FocusCore` models
+the location design, though its completion rule is still canonical and is what
+`FocusKit` uses. `web/app.py` still serves a location-history analysis tool at
+`/`. `tools/reference/place_reference.py`,
 `make_sample_gpx.py` and `analyse.py` belong to it. Left in place because the
 user has not asked for their removal — ask before deleting.
 
@@ -121,8 +122,9 @@ Sources/FocusKit/      the current product in Swift: activities, schedule rules,
                        for the completion rule and must not reimplement it.
 Sources/FocusCore/     Swift model + scoring  (location-era; the rule here is
                        still canonical and is what FocusKit uses)
-Sources/FocusUI/       SwiftUI screens        (location-era)
-Sources/FocusDemo/     macOS demo app
+Sources/FocusUI/       the current product's screens, plus the phone chrome
+                       they sit in. RootScreen is what an iOS app target hosts.
+Sources/FocusDemo/     macOS harness: the screens in a phone-shaped frame
 Tests/FocusCoreTests/  vector tests against the Python reference
 tools/reference/       the canonical implementation and its check scripts
 web/                   Flask app: / is the old analysis tool, /prototype is the app
@@ -148,6 +150,29 @@ python3 tools/reference/check_hosted.py         # needs Chrome + playwright
 Swift needs full Xcode, not just Command Line Tools — `swift test` fails with
 `unable to find utility "xctest"` under CLT alone. Check with `xcode-select -p`.
 
+## The macOS demo is a harness, and lies in three known ways
+
+`swift run FocusDemo` is for looking at the screens, not for judging them. Three
+defects found there were the harness and not the app, and each presented as a
+broken screen:
+
+- **Keystrokes go to the terminal.** `swift run` produces a bare executable, not
+  an `.app` bundle, so macOS treats it as a command-line tool that happens to
+  have windows and never makes it the active application. `FocusDemoApp.init`
+  sets the activation policy to fix it. The mouse works either way, which is
+  what gives it away.
+- **`DatePicker` draws its own field** — a bezel on macOS, a pill on iOS — and
+  has no `.plain` equivalent to suppress it the way `TextField` does. Do not
+  wrap it in a `Token.surface` box: that produced two nested rectangles, the
+  inner one AppKit's and deaf to the dark theme.
+- **No compact date picker, no status bar, no home indicator.** The first is
+  simply absent on the Mac. The last two are drawn by `PhoneChrome.swift` and
+  compiled out under `#if !os(iOS)`, where the system provides them.
+
+A background of `Color.clear` catches nothing, so an unselected chip or an
+unhighlighted row is clickable only on its glyph and its hairline border unless
+it is given a `contentShape`. That one is not the harness. It would have shipped.
+
 ## Conventions
 
 - Comments say **why**, not what. A comment restating the line below it is noise.
@@ -168,7 +193,8 @@ Swift needs full Xcode, not just Command Line Tools — `swift test` fails with
 
 1. **Apple Developer Program** ($99/yr) — nothing real starts without it.
 2. **The Family Controls entitlement** — manual review by Apple. The long pole.
-3. **The SwiftUI screens.** `FocusKit` carries the current product's model,
-   rules and reminders, all tested. The screens are not written yet;
-   `Sources/FocusUI` is still the location-era design.
+3. **No iOS target.** `FocusUI` has Today, the Activity form and the phone
+   chrome; `FocusDemo` shows them on macOS at a real phone's point size. Nothing
+   has run on a phone — there is no app target, and SwiftPM cannot produce one.
+   History, the running-session screen and the summary are not written.
 4. **Shield enforcement is unproven.** Everything so far is a picture of it.
