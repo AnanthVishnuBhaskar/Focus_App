@@ -63,6 +63,7 @@ public struct TodayScreen: View {
         .padding(Token.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Token.ground)
+        .environment(\.colorScheme, .dark)
     }
 
     private var header: some View {

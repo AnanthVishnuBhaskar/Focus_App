@@ -14,7 +14,12 @@ import FocusKit
 /// which removes a whole class of parsing bug the prototype had to handle.
 public struct ActivityScreen: View {
 
-    @ObservedObject private var store: FocusStore
+    // Deliberately not an @ObservedObject. The store publishes the clock, and
+    // observing it would redraw this form every ten seconds -- which discards
+    // whatever is half-typed into it. A form needs the schedule's opinion, not
+    // its heartbeat, so it takes the two functions it actually uses.
+    private let validate: (Activity) -> [Schedule.Problem]
+    private let commitSave: (Activity) -> Void
     private let onSave: () -> Void
     private let onCancel: () -> Void
 
@@ -26,17 +31,39 @@ public struct ActivityScreen: View {
     private let calendar = Calendar.current
 
     public init(
-        store: FocusStore,
         activity: Activity,
+        validate: @escaping (Activity) -> [Schedule.Problem],
+        save: @escaping (Activity) -> Void,
         onSave: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) {
-        self.store = store
+        self.validate = validate
+        self.commitSave = save
         self.onSave = onSave
         self.onCancel = onCancel
         _draft = State(initialValue: activity)
         _from = State(initialValue: Self.date(from: activity.start))
         _until = State(initialValue: Self.date(from: activity.end))
+    }
+
+    /// The common case: a form backed by the store.
+    public init(
+        store: FocusStore,
+        activity: Activity,
+        onSave: @escaping () -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        // Captured strongly: the store does not hold the form, so there is no
+        // cycle, and the form lives only as long as it is on screen. What it
+        // must not do is *observe* the store, which is why it takes functions
+        // rather than the object.
+        self.init(
+            activity: activity,
+            validate: { activity in store.problems(with: activity) },
+            save: { activity in _ = store.save(activity) },
+            onSave: onSave,
+            onCancel: onCancel
+        )
     }
 
     public var body: some View {
@@ -62,6 +89,7 @@ public struct ActivityScreen: View {
             .padding(Token.screenPadding)
         }
         .background(Token.ground)
+        .environment(\.colorScheme, .dark)
         .onChange(of: from) { _ in commit() }
         .onChange(of: until) { _ in commit() }
     }
@@ -97,30 +125,55 @@ public struct ActivityScreen: View {
                 .textFieldStyle(.plain)
                 .font(Token.sans(18))
                 .foregroundStyle(Token.text)
-                .padding(.vertical, 8)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Token.border).frame(height: 1)
-                }
+                .tint(Token.accent)
+                .environment(\.colorScheme, .dark)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: Token.radius)
+                        .fill(Token.surface)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Token.radius)
+                        .stroke(Token.border, lineWidth: 1)
+                )
+                // The whole box takes the tap, not just the glyphs in it.
+                .contentShape(RoundedRectangle(cornerRadius: Token.radius))
         }
     }
 
     private var times: some View {
-        HStack(spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("From")
-                    .font(Token.sans(14))
-                    .foregroundStyle(Token.textMuted)
-                DatePicker("", selection: $from, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Until")
-                    .font(Token.sans(14))
-                    .foregroundStyle(Token.textMuted)
-                DatePicker("", selection: $until, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-            }
-            Spacer(minLength: 0)
+        HStack(alignment: .top, spacing: 12) {
+            timeField("From", $from)
+            timeField("Until", $until)
+        }
+    }
+
+    /// The system's picker, in a container that belongs to this app.
+    ///
+    /// Left to itself it draws as a light-mode control on a dark screen, which
+    /// is what made it look like a piece of a different application.
+    private func timeField(_ label: String, _ value: Binding<Date>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(Token.sans(14))
+                .foregroundStyle(Token.textMuted)
+
+            DatePicker("", selection: value, displayedComponents: .hourAndMinute)
+                .labelsHidden()
+                .environment(\.colorScheme, .dark)
+                .tint(Token.accent)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: Token.radius)
+                        .fill(Token.surface)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Token.radius)
+                        .stroke(Token.border, lineWidth: 1)
+                )
+                .accessibilityLabel(label)
         }
     }
 
@@ -239,7 +292,7 @@ public struct ActivityScreen: View {
         Button {
             commit()
             if problems.isEmpty {
-                store.save(draft)
+                commitSave(draft)
                 onSave()
             }
         } label: {
@@ -264,7 +317,7 @@ public struct ActivityScreen: View {
 
         let was = draft.days
         draft.days = days
-        let found = store.problems(with: draft)
+        let found = validate(draft)
         if found.isEmpty {
             problems = []
         } else {
@@ -278,7 +331,7 @@ public struct ActivityScreen: View {
     private func commit() {
         draft.start = Self.time(from: from, calendar: calendar)
         draft.end = Self.time(from: until, calendar: calendar)
-        problems = store.problems(with: draft)
+        problems = validate(draft)
     }
 
     // MARK: - Dates in, times out

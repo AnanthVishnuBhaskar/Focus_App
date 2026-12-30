@@ -14,6 +14,7 @@ struct FocusDemoApp: App {
         WindowGroup("Focus") {
             DemoRoot()
                 .frame(minWidth: 420, minHeight: 760)
+                .preferredColorScheme(.dark)
         }
     }
 }
@@ -59,7 +60,10 @@ private struct DemoRoot: View {
             }
         }
         .onReceive(clock) { now in
-            store.now = now
+            // Only while the day is on screen. The clock has nothing to say to
+            // a form, and letting it through would redraw whatever is being
+            // typed into one.
+            if case .today = showing { store.now = now }
         }
     }
 
