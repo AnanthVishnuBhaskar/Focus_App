@@ -181,6 +181,11 @@ it is given a `contentShape`. That one is not the harness. It would have shipped
 - Patterns in History need **four observations** before they are shown at all,
   and a lead time appears only when there is a second one to compare against.
 - 12-hour times with AM/PM throughout. The Declare fields accept either form.
+- **Anything carrying information clears 4.5:1 against its background.**
+  `textFaint` measures 2.26:1 on `ground` and is therefore decoration, not text —
+  it had been carrying the lead time and app count on every day row. `danger` is
+  a fill that takes `text` on top of it (5.55:1); `dangerText` is the same hue
+  lifted for use as words on `ground` (5.16:1). They are not interchangeable.
 
 ## Working with the user
 

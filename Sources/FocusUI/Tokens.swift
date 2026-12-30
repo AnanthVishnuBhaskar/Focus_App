@@ -43,6 +43,17 @@ public enum Token {
     /// missed evening.
     public static let accent = Color(hex: 0xE8A33D)
 
+    /// Destructive fills — the panel behind a swiped row, which carries `text`
+    /// on top of it. Deep and warm rather than the system's #FF3B30, which is a
+    /// cold red and fights everything else here, but still unmistakably not
+    /// another amber.
+    public static let danger = Color(hex: 0xA8382A)
+
+    /// Destructive *words*, on the ground colour. A fill dark enough to carry
+    /// light text is too dark to be read as text itself: this is the same hue
+    /// lifted until it clears four and a half to one against the background.
+    public static let dangerText = Color(hex: 0xE0604A)
+
     // MARK: Type
     //
     // The design calls for IBM Plex Sans and IBM Plex Mono. Neither ships with

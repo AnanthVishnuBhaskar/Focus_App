@@ -76,7 +76,11 @@ public struct RootScreen: View {
                     store: store,
                     activity: activity,
                     onSave: { editing = nil },
-                    onCancel: { editing = nil }
+                    onCancel: { editing = nil },
+                    onDelete: {
+                        store.remove(activity.id)
+                        editing = nil
+                    }
                 )
                 // A fresh form per activity. Without this the view is reused and
                 // its @State draft keeps the previous activity's values.

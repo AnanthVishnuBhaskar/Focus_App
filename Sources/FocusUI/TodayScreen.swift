@@ -17,6 +17,10 @@ public struct TodayScreen: View {
     private let open: (Activity) -> Void
     private let add: () -> Void
 
+    /// Which row is swiped open, if any. Held here rather than in each row so
+    /// that opening one closes the last, which is what a list does.
+    @State private var openRow: Activity.ID?
+
     public init(
         store: FocusStore,
         open: @escaping (Activity) -> Void,
@@ -205,13 +209,20 @@ public struct TodayScreen: View {
                     .padding(.bottom, 6)
 
                 ForEach(others) { activity in
-                    Button { open(activity) } label: {
+                    SwipeToDelete(
+                        isOpen: openRow == activity.id,
+                        setOpen: { openRow = $0 ? activity.id : nil },
+                        remove: {
+                            openRow = nil
+                            store.remove(activity.id)
+                        },
+                        tap: { open(activity) }
+                    ) {
                         ActivityRow(
                             activity: activity,
                             standing: store.standing(of: activity)
                         )
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }

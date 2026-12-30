@@ -23,6 +23,10 @@ public struct ActivityScreen: View {
     private let onSave: () -> Void
     private let onCancel: () -> Void
 
+    /// Nil for an activity that has never been saved: there is nothing to
+    /// delete, and Cancel already throws it away.
+    private let onDelete: (() -> Void)?
+
     @State private var draft: Activity
     @State private var problems: [Schedule.Problem] = []
 
@@ -37,12 +41,14 @@ public struct ActivityScreen: View {
         validate: @escaping (Activity) -> [Schedule.Problem],
         save: @escaping (Activity) -> Void,
         onSave: @escaping () -> Void,
-        onCancel: @escaping () -> Void
+        onCancel: @escaping () -> Void,
+        onDelete: (() -> Void)? = nil
     ) {
         self.validate = validate
         self.commitSave = save
         self.onSave = onSave
         self.onCancel = onCancel
+        self.onDelete = onDelete
         _draft = State(initialValue: activity)
     }
 
@@ -51,8 +57,12 @@ public struct ActivityScreen: View {
         store: FocusStore,
         activity: Activity,
         onSave: @escaping () -> Void,
-        onCancel: @escaping () -> Void
+        onCancel: @escaping () -> Void,
+        onDelete: (() -> Void)? = nil
     ) {
+        // Only something already in the schedule can be deleted. Asked of a new
+        // activity the button would be a second Cancel wearing a red coat.
+        let saved = store.schedule.activities.contains { $0.id == activity.id }
         // Captured strongly: the store does not hold the form, so there is no
         // cycle, and the form lives only as long as it is on screen. What it
         // must not do is *observe* the store, which is why it takes functions
@@ -62,7 +72,8 @@ public struct ActivityScreen: View {
             validate: { activity in store.problems(with: activity) },
             save: { activity in _ = store.save(activity) },
             onSave: onSave,
-            onCancel: onCancel
+            onCancel: onCancel,
+            onDelete: saved ? onDelete : nil
         )
     }
 
@@ -92,6 +103,10 @@ public struct ActivityScreen: View {
                         .foregroundStyle(Token.accent)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 17, alignment: .leading)
+
+                    if let onDelete {
+                        delete(onDelete)
+                    }
                 }
                 .padding(Token.screenPadding)
             }
@@ -316,6 +331,26 @@ public struct ActivityScreen: View {
                 .foregroundStyle(Token.textFaint)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// The way to remove the activity the screen is leading with, which is not
+    /// in the swipeable list below the card and so has no swipe of its own.
+    private func delete(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "trash")
+                Text("Delete activity")
+            }
+            .font(Token.sans(16))
+            .foregroundStyle(Token.dangerText)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .overlay(
+                RoundedRectangle(cornerRadius: Token.radius)
+                    .stroke(Token.dangerText.opacity(0.4), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Token.radius))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Keeping the draft honest

@@ -28,10 +28,23 @@ public struct TimeWheel: View {
     private var height: CGFloat { rowHeight * CGFloat(rows) }
 
     public var body: some View {
+        // Three equal thirds, with the hour pushed to the right of its column
+        // and the minute to the left of the next, so the pair reads as one time
+        // across the join and AM/PM sits out to the right. That is how an iPhone
+        // sets them out; centring all three spaces them evenly and reads as
+        // three separate lists.
         HStack(spacing: 0) {
-            column(Array(1...12), selection: hour) { "\($0)" }
-            column(Array(0..<60), selection: minute) { String(format: "%02d", $0) }
-            column([0, 1], selection: meridiem) { $0 == 0 ? "AM" : "PM" }
+            column(Array(1...12), selection: hour,
+                   align: .trailing, inset: .init(top: 0, leading: 0, bottom: 0, trailing: 10)) {
+                "\($0)"
+            }
+            column(Array(0..<60), selection: minute,
+                   align: .leading, inset: .init(top: 0, leading: 10, bottom: 0, trailing: 0)) {
+                String(format: "%02d", $0)
+            }
+            column([0, 1], selection: meridiem, align: .center, inset: .init()) {
+                $0 == 0 ? "AM" : "PM"
+            }
         }
         .frame(height: height)
         .background(band)
@@ -45,6 +58,8 @@ public struct TimeWheel: View {
     private func column(
         _ values: [Int],
         selection: Binding<Int?>,
+        align: Alignment,
+        inset: EdgeInsets,
         label: @escaping (Int) -> String
     ) -> some View {
         ScrollView(.vertical) {
@@ -59,7 +74,8 @@ public struct TimeWheel: View {
                             value == selection.wrappedValue ? Token.text : Token.textMuted
                         )
                         .frame(height: rowHeight)
-                        .frame(maxWidth: .infinity)
+                        .padding(inset)
+                        .frame(maxWidth: .infinity, alignment: align)
                         .id(value)
                 }
             }
