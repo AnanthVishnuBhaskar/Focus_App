@@ -24,7 +24,10 @@ and committed.
 
 3. **Add the real source.** Drag the repo's `App` folder onto the project, with
    *Create groups* and *Add to target: Focus* ticked. Do not copy the files —
-   untick *Copy items if needed*, so the repo stays the one source.
+   untick *Copy items if needed*, so the repo stays the one source. This brings
+   `Assets.xcassets` with it, so the app gets its icon; if Xcode made its own
+   `Assets.xcassets` as well, delete that one and set *Build Settings →
+   Asset Catalog App Icon Set Name* to `AppIcon`.
 
 4. **Add the package.** Project → *Package Dependencies* → **+** → *Add Local…*
    → choose the repository root, the folder holding `Package.swift`. Xcode

@@ -19,8 +19,6 @@ struct FocusApp: App {
     /// Backed by a file, so what the person declares is still there tomorrow.
     @StateObject private var store = FocusStore(vault: Vault())
 
-    private let notifications = NotificationScheduler()
-
     /// A minute would do — the status bar and the countdown are the only things
     /// watching — but ten seconds costs nothing and keeps "in 1 min" honest.
     private let clock = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
@@ -33,14 +31,20 @@ struct FocusApp: App {
                     // Asked once, on the first launch that has not been answered.
                     // A refusal is the person's to make: the app still keeps the
                     // schedule and still shows the day, it just cannot speak.
-                    _ = await notifications.requestPermission()
+                    await NotificationScheduler().requestPermission()
                 }
                 // Every change to the schedule, including the one that arrives
                 // at launch from the file. Equality is not needed and Schedule
                 // does not claim it: re-registering the same reminders is
                 // cheap, and the scheduler clears before it adds.
                 .onReceive(store.scheduleChanged) { schedule in
-                    Task { await notifications.reschedule(for: schedule) }
+                    // Built inside the task rather than held as a property. The
+                    // package is Swift 5, but this file compiles under the app
+                    // target's own language version, which Xcode's template sets
+                    // to 6 -- and under strict concurrency a stored scheduler
+                    // holding a UNUserNotificationCenter cannot cross an await.
+                    // Only the Schedule crosses, and Schedule is Sendable.
+                    Task { await NotificationScheduler().reschedule(for: schedule) }
                 }
         }
     }
