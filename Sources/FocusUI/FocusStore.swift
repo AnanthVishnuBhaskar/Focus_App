@@ -19,16 +19,48 @@ public final class FocusStore: ObservableObject {
 
     private let calendar: Calendar
 
+    /// Where the schedule is kept between launches. Nil for a demo or a test
+    /// that should leave no trace.
+    private let vault: Vault?
+
     public init(
         schedule: Schedule = Schedule(),
         records: [SessionRecord] = [],
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        vault: Vault? = nil
     ) {
         self.schedule = schedule
         self.records = records
         self.now = now
         self.calendar = calendar
+        self.vault = vault
+    }
+
+    /// A store backed by a file, for the real app. Whatever is on disk wins; an
+    /// empty schedule is what a first launch looks like, not an error.
+    public convenience init(vault: Vault, now: Date = Date(), calendar: Calendar = .current) {
+        let saved = vault.read() ?? Vault.Contents()
+        self.init(
+            schedule: saved.schedule,
+            records: saved.records,
+            now: now,
+            calendar: calendar,
+            vault: vault
+        )
+    }
+
+    /// Every change to the schedule, the one loaded from the file at launch
+    /// included. Exposed explicitly rather than leaving callers to reach for
+    /// `$schedule`, whose access level is muddied by `private(set)`.
+    public var scheduleChanged: AnyPublisher<Schedule, Never> {
+        $schedule.eraseToAnyPublisher()
+    }
+
+    /// Called after anything the person would expect to still be there next
+    /// time. Best-effort: a failed write must not take the app down with it.
+    private func persist() {
+        vault?.write(Vault.Contents(schedule: schedule, records: records))
     }
 
     // MARK: - What time it is
@@ -145,7 +177,10 @@ public final class FocusStore: ObservableObject {
     public func save(_ activity: Activity) -> [Schedule.Problem] {
         var working = schedule
         let problems = working.save(activity)
-        if problems.isEmpty { schedule = working }
+        if problems.isEmpty {
+            schedule = working
+            persist()
+        }
         return problems
     }
 
@@ -153,6 +188,7 @@ public final class FocusStore: ObservableObject {
         var working = schedule
         working.remove(id)
         schedule = working
+        persist()
     }
 
     public func problems(with activity: Activity) -> [Schedule.Problem] {
@@ -163,6 +199,7 @@ public final class FocusStore: ObservableObject {
 
     public func record(_ session: SessionRecord) {
         records.append(session)
+        persist()
     }
 
     /// Most recent first, which is the order History reads in.

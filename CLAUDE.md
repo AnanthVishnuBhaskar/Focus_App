@@ -20,6 +20,11 @@ The app then does three things and nothing else: it reminds, it enforces, it
 records. **Nothing is predicted.** If the activity was declared, the reminder
 fires.
 
+The schedule is kept in JSON in Application Support (`FocusKit/Vault.swift`),
+not `UserDefaults`: it is the person's own documents, not a preference. A
+missing or corrupt file reads as an empty schedule — losing it should cost the
+schedule, not the launch.
+
 ## What it is not, and must not drift back into
 
 These were built, then cut. Do not re-propose them without the user raising it
@@ -125,6 +130,8 @@ Sources/FocusCore/     Swift model + scoring  (location-era; the rule here is
 Sources/FocusUI/       the current product's screens, plus the phone chrome
                        they sit in. RootScreen is what an iOS app target hosts.
 Sources/FocusDemo/     macOS harness: the screens in a phone-shaped frame
+App/                   the iPhone app target: @main, the file, permission and
+                       reminder registration. See App/README.md.
 Tests/FocusCoreTests/  vector tests against the Python reference
 tools/reference/       the canonical implementation and its check scripts
 web/                   Flask app: / is the old analysis tool, /prototype is the app
@@ -198,8 +205,10 @@ it is given a `contentShape`. That one is not the harness. It would have shipped
 
 1. **Apple Developer Program** ($99/yr) — nothing real starts without it.
 2. **The Family Controls entitlement** — manual review by Apple. The long pole.
-3. **No iOS target.** `FocusUI` has Today, the Activity form and the phone
-   chrome; `FocusDemo` shows them on macOS at a real phone's point size. Nothing
-   has run on a phone — there is no app target, and SwiftPM cannot produce one.
-   History, the running-session screen and the summary are not written.
+3. **The Xcode project is not checked in.** `App/FocusApp.swift` is the app
+   target and `App/README.md` has the six steps that make the project around it,
+   done once by hand: SwiftPM cannot produce an app bundle, and XcodeGen has a
+   standing bug with local packages. Until someone runs those steps nothing has
+   been on a phone. History, the running-session screen and the summary are not
+   written.
 4. **Shield enforcement is unproven.** Everything so far is a picture of it.
