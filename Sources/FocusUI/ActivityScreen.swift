@@ -90,6 +90,7 @@ public struct ActivityScreen: View {
         }
         .background(Token.ground)
         .environment(\.colorScheme, .dark)
+        .onAppear { problems = validate(draft) }
         .onChange(of: from) { _ in commit() }
         .onChange(of: until) { _ in commit() }
     }
@@ -319,27 +320,20 @@ public struct ActivityScreen: View {
 
     // MARK: - Keeping the draft honest
 
-    /// Adds or removes a day, and puts it back only if *that* is what caused a
-    /// collision. Judging it on every problem meant a draft that was already
-    /// too long, or already clashing on another day, refused every day button
-    /// for a reason that had nothing to do with days.
+    /// Takes the tap, always, and reports what the result looks like.
+    ///
+    /// This used to put a day back when adding it caused a collision. Two
+    /// attempts at deciding *which* problems should count failed in the user's
+    /// hands, and the idea is wrong regardless: a control that silently undoes
+    /// what you just did reads as broken, and there is no way to tell the
+    /// difference from the outside. Save is the gate. The form says why.
     private func toggle(_ day: Weekday) {
-        let clashedBefore = collides(validate(draft))
-
-        let was = draft.days
-        if draft.days.contains(day) { draft.days.remove(day) } else { draft.days.insert(day) }
-
-        if collides(validate(draft)) && !clashedBefore {
-            draft.days = was          // this day is the one that broke it
+        if draft.days.contains(day) {
+            draft.days.remove(day)
+        } else {
+            draft.days.insert(day)
         }
         problems = validate(draft)
-    }
-
-    private func collides(_ problems: [Schedule.Problem]) -> Bool {
-        problems.contains { problem in
-            if case .collides = problem { return true }
-            return false
-        }
     }
 
     /// Reads the pickers into the draft and asks the schedule what is wrong.
