@@ -218,11 +218,74 @@ public struct ActivityScreen: View {
         .accessibilityLabel("\(label) \(time.spoken)")
     }
 
+    /// The three repeats worth a shortcut, and what each one means in days.
+    ///
+    /// Everything else is the chips below. A phone's alarm does the same: a few
+    /// named repeats, then the days themselves for anything that is not one of
+    /// them. Nothing is stored for the preset -- which one is lit is read back
+    /// out of the days, so the two can never disagree.
+    private struct Repeat {
+        let name: String
+        let days: Set<Weekday>
+    }
+
+    private static let repeats: [Repeat] = [
+        Repeat(name: "Every day", days: Set(Weekday.allCases)),
+        Repeat(name: "Weekdays", days: [.monday, .tuesday, .wednesday, .thursday, .friday]),
+        Repeat(name: "Weekends", days: [.saturday, .sunday])
+    ]
+
+    /// What the current days add up to, said in the person's words rather than
+    /// as seven letters they have to read off.
+    private var repeatSummary: String {
+        if draft.days.isEmpty { return "no days" }
+        if let match = Self.repeats.first(where: { $0.days == draft.days }) {
+            return match.name.lowercased()
+        }
+        return draft.days.count == 1 ? "once a week" : "\(draft.days.count) days a week"
+    }
+
     private var days: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("On these days")
-                .font(Token.sans(14))
-                .foregroundStyle(Token.textMuted)
+            HStack(alignment: .firstTextBaseline) {
+                Text("On these days")
+                    .font(Token.sans(14))
+                    .foregroundStyle(Token.textMuted)
+
+                Spacer(minLength: 8)
+
+                Text(repeatSummary)
+                    .font(Token.sans(13))
+                    .foregroundStyle(draft.days.isEmpty ? Token.accent : Token.textMuted)
+            }
+
+            HStack(spacing: 6) {
+                ForEach(Self.repeats, id: \.name) { preset in
+                    let on = draft.days == preset.days
+                    Button {
+                        draft.days = preset.days
+                        problems = validate(draft)
+                    } label: {
+                        Text(preset.name)
+                            .font(Token.sans(12))
+                            .foregroundStyle(on ? Token.accent : Token.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .background(
+                                RoundedRectangle(cornerRadius: Token.radius)
+                                    .fill(on ? Token.accent.opacity(0.14) : Color.clear)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Token.radius)
+                                    .stroke(on ? Token.accent : Token.rule, lineWidth: 1)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: Token.radius))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? [.isSelected] : [])
+                }
+            }
 
             HStack(spacing: 6) {
                 ForEach(Weekday.allCases, id: \.self) { day in

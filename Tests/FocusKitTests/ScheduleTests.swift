@@ -191,3 +191,38 @@ final class ScheduleTests: XCTestCase {
         XCTAssertNil(Weekday(calendarWeekday: 8))
     }
 }
+
+// MARK: - A day is required
+
+extension ScheduleTests {
+
+    func testAnActivityOnNoDaysIsRefused() {
+        var schedule = Schedule()
+        let problems = schedule.save(
+            Activity(
+                name: "Nowhere",
+                start: TimeOfDay(hour: 7, minute: 0),
+                end: TimeOfDay(hour: 7, minute: 45),
+                days: [],
+                leadMinutes: 15
+            )
+        )
+
+        XCTAssertEqual(problems, [.noDays])
+        XCTAssertTrue(schedule.activities.isEmpty, "and it is not saved")
+    }
+
+    func testOneDayIsEnough() {
+        var schedule = Schedule()
+        XCTAssertTrue(schedule.save(
+            Activity(
+                name: "Yoga",
+                start: TimeOfDay(hour: 7, minute: 0),
+                end: TimeOfDay(hour: 7, minute: 45),
+                days: [.sunday],
+                leadMinutes: 15
+            )
+        ).isEmpty)
+        XCTAssertEqual(schedule.activities.count, 1)
+    }
+}

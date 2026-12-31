@@ -28,6 +28,7 @@ public struct Schedule: Codable, Sendable {
     // MARK: - What can go wrong
 
     public enum Problem: Equatable, Sendable {
+        case noDays
         case endsBeforeItStarts
         case tooLong(minutes: Int)
         case collides(with: String, start: TimeOfDay, end: TimeOfDay)
@@ -35,6 +36,8 @@ public struct Schedule: Codable, Sendable {
 
         public var said: String {
             switch self {
+            case .noDays:
+                return "Pick at least one day, or it will never run."
             case .endsBeforeItStarts:
                 return "It has to end after it starts."
             case .tooLong(let minutes):
@@ -73,6 +76,13 @@ public struct Schedule: Codable, Sendable {
     /// An activity already here is checked against the others, not itself.
     public func problems(with candidate: Activity) -> [Problem] {
         var found: [Problem] = []
+
+        // An activity on no days is not a quiet activity, it is nothing: it
+        // never runs, never reminds, and appears on no day of the week. The
+        // form used to take one and save it without comment.
+        if candidate.days.isEmpty {
+            found.append(.noDays)
+        }
 
         if candidate.start == candidate.end {
             found.append(.endsBeforeItStarts)
