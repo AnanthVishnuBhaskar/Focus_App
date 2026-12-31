@@ -95,10 +95,13 @@ final class ReminderTests: XCTestCase {
             ))
         }
 
-        XCTAssertEqual(body(lead: 30, apps: ["a", "b"]), "30 minutes. 2 apps go away when it starts.")
-        XCTAssertEqual(body(lead: 60, apps: ["a"]), "An hour. 1 app goes away when it starts.")
-        XCTAssertEqual(body(lead: 120, apps: []), "Two hours. Starts at 9:00 PM.")
-        XCTAssertEqual(body(lead: 90, apps: []), "1.5 hours. Starts at 9:00 PM.")
+        XCTAssertEqual(body(lead: 30, apps: ["a", "b"]), "Starts in 30 minutes. 2 apps go away.")
+        XCTAssertEqual(body(lead: 60, apps: ["a"]), "Starts in an hour. 1 app goes away.")
+        XCTAssertEqual(body(lead: 120, apps: []), "Starts in two hours.")
+        XCTAssertEqual(body(lead: 90, apps: []), "Starts in 1.5 hours.")
+        // "1 minutes" was what the old wording gave here.
+        XCTAssertEqual(body(lead: 1, apps: []), "Starts in a minute.")
+        XCTAssertEqual(body(lead: 15, apps: []), "Starts in 15 minutes.")
     }
 
     func testEveryActivityInADayIsCovered() {

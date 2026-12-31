@@ -39,28 +39,40 @@ public enum Reminders {
     /// to explain yourself, and it says what is about to happen rather than
     /// asking anything.
     static func body(for activity: Activity) -> String {
-        let when: String
-        switch activity.leadMinutes {
-        case ..<60:
-            when = "\(activity.leadMinutes) minutes"
-        case 60:
-            when = "An hour"
-        case 120:
-            when = "Two hours"
-        default:
-            let hours = Double(activity.leadMinutes) / 60
-            when = hours == hours.rounded()
-                ? "\(Int(hours)) hours"
-                : String(format: "%.1f hours", hours)
-        }
+        let starts = "Starts in \(spokenLead(activity.leadMinutes))"
 
         switch activity.shieldedApps.count {
         case 0:
-            return "\(when). Starts at \(activity.start.spoken)."
+            // Nothing more to say. It used to add "Starts at 9:00 PM" here,
+            // which the title had already said.
+            return "\(starts)."
         case 1:
-            return "\(when). 1 app goes away when it starts."
+            return "\(starts). 1 app goes away."
+        case let count:
+            return "\(starts). \(count) apps go away."
+        }
+    }
+
+    /// The lead time as it reads after "Starts in".
+    ///
+    /// It used to stand alone as "15 minutes." — fifteen minutes until what?
+    /// A notification is read in a second on a lock screen, so it has to be a
+    /// sentence rather than a value.
+    private static func spokenLead(_ minutes: Int) -> String {
+        switch minutes {
+        case 1:
+            return "a minute"          // "1 minutes" otherwise
+        case ..<60:
+            return "\(minutes) minutes"
+        case 60:
+            return "an hour"
+        case 120:
+            return "two hours"
         default:
-            return "\(when). \(activity.shieldedApps.count) apps go away when it starts."
+            let hours = Double(minutes) / 60
+            return hours == hours.rounded()
+                ? "\(Int(hours)) hours"
+                : String(format: "%.1f hours", hours)
         }
     }
 
