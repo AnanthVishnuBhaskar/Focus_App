@@ -147,6 +147,48 @@ public final class FocusStore: ObservableObject {
             .0
     }
 
+    /// When the phone will next speak, and what about.
+    ///
+    /// Not the same as the next activity. An activity further out with a long
+    /// lead can be reminded before a nearer one with a short lead — Writing at
+    /// 10:30 with two hours' warning speaks before Yoga at 9:00 with fifteen
+    /// minutes'. So this searches every reminder the schedule implies, not just
+    /// the next session.
+    ///
+    /// Built from `Reminders.plans(for:)` rather than re-deriving the lead
+    /// times, so the line on the screen and the notification the system is
+    /// holding cannot disagree.
+    public var nextReminder: (name: String, minutesAway: Int, activityID: Activity.ID)? {
+        let now = timeNow.minutes
+        let today = self.today.rawValue
+        let week = 7 * TimeOfDay.minutesInDay
+
+        return Reminders.plans(for: schedule)
+            .compactMap { plan -> (String, Int, Activity.ID)? in
+                guard let activity = schedule.activities.first(where: { $0.id == plan.activityID })
+                else { return nil }
+
+                let daysAhead = (plan.weekday.rawValue - today + 7) % 7
+                var away = daysAhead * TimeOfDay.minutesInDay + plan.time.minutes - now
+                // Already gone today, so the repeat means next week.
+                if away < 0 { away += week }
+
+                return (activity.name, away, activity.id)
+            }
+            .min { $0.1 < $1.1 }
+            .map { (name: $0.0, minutesAway: $0.1, activityID: $0.2) }
+    }
+
+    /// Like `spoken`, but for gaps that can run to a week, where "148 h" is not
+    /// something anyone says.
+    public static func spokenGap(minutes: Int) -> String {
+        guard minutes >= TimeOfDay.minutesInDay else { return spoken(minutes: minutes) }
+        let days = minutes / TimeOfDay.minutesInDay
+        let hours = (minutes % TimeOfDay.minutesInDay) / 60
+        let said = days == 1 ? "1 day" : "\(days) days"
+        return hours == 0 ? said : "\(said) \(hours) h"
+    }
+
     /// "45 min", "2 h", "2 h 31 min". No leading preposition, so a caller can
     /// put it after "in", after "for", or on its own.
     public static func spoken(minutes: Int) -> String {

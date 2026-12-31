@@ -235,16 +235,6 @@ public struct ActivityScreen: View {
         Repeat(name: "Weekends", days: [.saturday, .sunday])
     ]
 
-    /// What the current days add up to, said in the person's words rather than
-    /// as seven letters they have to read off.
-    private var repeatSummary: String {
-        if draft.days.isEmpty { return "no days" }
-        if let match = Self.repeats.first(where: { $0.days == draft.days }) {
-            return match.name.lowercased()
-        }
-        return draft.days.count == 1 ? "once a week" : "\(draft.days.count) days a week"
-    }
-
     private var days: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -254,7 +244,7 @@ public struct ActivityScreen: View {
 
                 Spacer(minLength: 8)
 
-                Text(repeatSummary)
+                Text(draft.days.said)
                     .font(Token.sans(13))
                     .foregroundStyle(draft.days.isEmpty ? Token.accent : Token.textMuted)
             }

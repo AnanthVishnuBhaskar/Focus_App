@@ -44,6 +44,7 @@ public struct TodayScreen: View {
                 VStack(alignment: .leading, spacing: 26) {
                     lead
                     rest
+                    otherDays
                     yesterday
                 }
                 .padding(.horizontal, Token.screenPadding)
@@ -64,8 +65,33 @@ public struct TodayScreen: View {
 
     // MARK: - The thing that matters
 
-    @ViewBuilder
     private var lead: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            leadContent
+            nextSpeaks
+        }
+    }
+
+    /// When the phone will next say something, under whatever the card shows.
+    ///
+    /// Named only when it is not the activity in the card: an activity further
+    /// out with a long lead can be reminded first, and in that case saying which
+    /// one is the whole point of the line.
+    @ViewBuilder
+    private var nextSpeaks: some View {
+        if let next = store.nextReminder {
+            let away = FocusStore.spokenGap(minutes: next.minutesAway)
+            Text(next.activityID == store.upNext?.id
+                 ? "Next reminder in \(away)."
+                 : "Next reminder in \(away), for \(next.name).")
+                .font(Token.sans(13))
+                .foregroundStyle(Token.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var leadContent: some View {
         if let next = store.upNext {
             Button { open(next) } label: {
                 hero(for: next)
@@ -228,6 +254,45 @@ public struct TodayScreen: View {
         }
     }
 
+    // MARK: - The rest of the week
+
+    /// Everything that does not run today.
+    ///
+    /// Without this an activity declared for another day was not merely hidden,
+    /// it was unreachable: Today is the only screen, so the only way back to an
+    /// activity was for it to happen to run today. You could declare a thing on
+    /// Monday and never see it again. Today still means today — the schedule
+    /// just has to be visible from somewhere.
+    @ViewBuilder
+    private var otherDays: some View {
+        let others = store.schedule.activities
+            .filter { !$0.days.contains(store.today) }
+            .sorted { $0.start < $1.start }
+
+        if !others.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Other days")
+                    .font(Token.sans(14, .medium))
+                    .foregroundStyle(Token.textMuted)
+                    .padding(.bottom, 6)
+
+                ForEach(others) { activity in
+                    SwipeToDelete(
+                        isOpen: openRow == activity.id,
+                        setOpen: { openRow = $0 ? activity.id : nil },
+                        remove: {
+                            openRow = nil
+                            store.remove(activity.id)
+                        },
+                        tap: { open(activity) }
+                    ) {
+                        ScheduleRow(activity: activity)
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Yesterday
 
     @ViewBuilder
@@ -322,5 +387,38 @@ struct ActivityRow: View {
         // and nowhere else.
         .contentShape(RoundedRectangle(cornerRadius: Token.radius))
         .opacity(standing == "done" ? 0.45 : 1)
+    }
+}
+
+/// A row for an activity that does not run today: when it starts, what it is,
+/// and which days it runs on — because "7:00 AM  Yoga" with no days is the same
+/// row whether it runs on Mondays or every day of the week.
+struct ScheduleRow: View {
+
+    let activity: Activity
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(activity.start.spoken)
+                .font(Token.mono(14))
+                .foregroundStyle(Token.textSecondary)
+                .frame(width: 74, alignment: .leading)
+
+            Text(activity.name)
+                .font(Token.sans(16))
+                .foregroundStyle(Token.text)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            Text(activity.days.said)
+                .font(Token.sans(13))
+                .foregroundStyle(Token.textMuted)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 13)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(RoundedRectangle(cornerRadius: Token.radius))
     }
 }

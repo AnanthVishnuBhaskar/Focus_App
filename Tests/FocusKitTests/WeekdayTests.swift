@@ -71,3 +71,32 @@ final class WeekdayTests: XCTestCase {
         XCTAssertEqual(plan.time.minute, 30)
     }
 }
+
+// MARK: - Saying a set of days
+
+extension WeekdayTests {
+
+    func testTheNamedRepeatsAreNamed() {
+        XCTAssertEqual(Set(Weekday.allCases).said, "Every day")
+        XCTAssertEqual(Set<Weekday>([.monday, .tuesday, .wednesday, .thursday, .friday]).said,
+                       "Weekdays")
+        XCTAssertEqual(Set<Weekday>([.saturday, .sunday]).said, "Weekends")
+    }
+
+    func testASmallSetIsNamedInWeekOrder() {
+        XCTAssertEqual(Set<Weekday>([.friday, .monday, .wednesday]).said, "Mon Wed Fri")
+        XCTAssertEqual(Set<Weekday>([.sunday]).said, "Sun")
+        XCTAssertEqual(Set<Weekday>([.saturday, .monday]).said, "Mon Sat")
+    }
+
+    /// Five or six days that are not weekdays would run off the end of a row.
+    func testALargeSetIsCountedRatherThanListed() {
+        XCTAssertEqual(Set<Weekday>([.monday, .tuesday, .wednesday, .thursday, .saturday]).said,
+                       "5 days a week")
+        XCTAssertEqual(Set(Weekday.allCases.dropLast()).said, "6 days a week")
+    }
+
+    func testNoDaysSaysSo() {
+        XCTAssertEqual(Set<Weekday>().said, "No days")
+    }
+}

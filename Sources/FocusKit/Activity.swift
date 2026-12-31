@@ -28,6 +28,29 @@ public enum Weekday: Int, CaseIterable, Codable, Sendable {
     }
 
     public var initial: String { String(name.prefix(1)) }
+
+    public var short: String { String(name.prefix(3)) }
+}
+
+public extension Set where Element == Weekday {
+
+    /// The days as someone would say them, not as seven letters to read off.
+    ///
+    /// One reading, used by the form's heading and by the row for an activity
+    /// that does not run today — if the two phrased it differently the same
+    /// schedule would appear to say two things.
+    var said: String {
+        if isEmpty { return "No days" }
+        if count == Weekday.allCases.count { return "Every day" }
+        if self == [.monday, .tuesday, .wednesday, .thursday, .friday] { return "Weekdays" }
+        if self == [.saturday, .sunday] { return "Weekends" }
+
+        // Named while they still fit a row; counted once they do not.
+        guard count <= 4 else { return "\(count) days a week" }
+        return sorted { $0.rawValue < $1.rawValue }
+            .map(\.short)
+            .joined(separator: " ")
+    }
 }
 
 /// A time on the clock, held as minutes from midnight.
