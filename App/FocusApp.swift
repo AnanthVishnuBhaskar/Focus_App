@@ -28,6 +28,10 @@ struct FocusApp: App {
             RootScreen(store: store)
                 .onReceive(clock) { store.now = $0 }
                 .task {
+                    // Before anything can arrive, or a reminder that lands while
+                    // the app is open is swallowed by iOS.
+                    ForegroundNotifications.shared.install()
+
                     // Asked once, on the first launch that has not been answered.
                     // A refusal is the person's to make: the app still keeps the
                     // schedule and still shows the day, it just cannot speak.
