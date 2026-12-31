@@ -159,24 +159,39 @@ public final class FocusStore: ObservableObject {
     /// times, so the line on the screen and the notification the system is
     /// holding cannot disagree.
     public var nextReminder: (name: String, minutesAway: Int, activityID: Activity.ID)? {
-        let now = timeNow.minutes
-        let today = self.today.rawValue
-        let week = 7 * TimeOfDay.minutesInDay
+        let plans = Reminders.plans(for: schedule)
 
-        return Reminders.plans(for: schedule)
-            .compactMap { plan -> (String, Int, Activity.ID)? in
-                guard let activity = schedule.activities.first(where: { $0.id == plan.activityID })
-                else { return nil }
-
-                let daysAhead = (plan.weekday.rawValue - today + 7) % 7
-                var away = daysAhead * TimeOfDay.minutesInDay + plan.time.minutes - now
-                // Already gone today, so the repeat means next week.
-                if away < 0 { away += week }
-
+        return schedule.activities
+            .compactMap { activity -> (String, Int, Activity.ID)? in
+                guard let away = soonest(of: plans, for: activity.id) else { return nil }
                 return (activity.name, away, activity.id)
             }
             .min { $0.1 < $1.1 }
             .map { (name: $0.0, minutesAway: $0.1, activityID: $0.2) }
+    }
+
+    /// How long until this one activity is reminded, which the card needs for
+    /// itself rather than for whichever activity happens to be first.
+    public func minutesUntilReminder(for activity: Activity) -> Int? {
+        soonest(of: Reminders.plans(for: schedule), for: activity.id)
+    }
+
+    /// Forward from now to the nearest of an activity's reminders, across the
+    /// week. A reminder that has already gone today is next week's, not a
+    /// negative number.
+    private func soonest(of plans: [ReminderPlan], for id: Activity.ID) -> Int? {
+        let now = timeNow.minutes
+        let today = self.today.rawValue
+        let week = 7 * TimeOfDay.minutesInDay
+
+        return plans
+            .filter { $0.activityID == id }
+            .map { plan -> Int in
+                let daysAhead = (plan.weekday.rawValue - today + 7) % 7
+                let away = daysAhead * TimeOfDay.minutesInDay + plan.time.minutes - now
+                return away < 0 ? away + week : away
+            }
+            .min()
     }
 
     /// Like `spoken`, but for gaps that can run to a week, where "148 h" is not

@@ -41,7 +41,7 @@ public struct TodayScreen: View {
             .padding(.bottom, 20)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 20) {
                     lead
                     rest
                     otherDays
@@ -55,6 +55,24 @@ public struct TodayScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Token.ground)
         .environment(\.colorScheme, .dark)
+    }
+
+    /// Every section gets the same rule and label. They were three different
+    /// weights of nothing before, so the screen read as one long list rather
+    /// than as what is next, what else is on, and how yesterday went.
+    private func sectionHeader(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle()
+                .fill(Token.rule)
+                .frame(height: 1)
+                .padding(.bottom, 14)
+
+            Text(title)
+                .font(Token.sans(14, .medium))
+                .foregroundStyle(Token.textMuted)
+                .padding(.leading, 12)
+                .padding(.bottom, 8)
+        }
     }
 
     private var count: String {
@@ -81,12 +99,15 @@ public struct TodayScreen: View {
     private var nextSpeaks: some View {
         if let next = store.nextReminder {
             let away = FocusStore.spokenGap(minutes: next.minutesAway)
+            // Named only when it is not the activity on the card, where it would
+            // just be the card's own name said twice.
             Text(next.activityID == store.upNext?.id
                  ? "Next reminder in \(away)."
                  : "Next reminder in \(away), for \(next.name).")
                 .font(Token.sans(13))
-                .foregroundStyle(Token.textMuted)
+                .foregroundStyle(Token.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12)
         }
     }
 
@@ -130,16 +151,11 @@ public struct TodayScreen: View {
                 .foregroundStyle(Token.textMuted)
                 .padding(.top, 2)
 
-            Rectangle()
-                .fill(Token.rule)
-                .frame(height: 1)
-                .padding(.top, 18)
-
             Text(terms(of: activity, standing: standing))
                 .font(Token.sans(13))
                 .foregroundStyle(Token.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
+                .padding(.top, 16)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,7 +172,7 @@ public struct TodayScreen: View {
     }
 
     private func window(of activity: Activity) -> String {
-        "\(activity.start.spoken) – \(activity.end.spoken)  ·  \(activity.durationMinutes) min"
+        "\(activity.start.spoken) – \(activity.end.spoken), \(activity.durationMinutes) min"
     }
 
     private func clockFace(_ standing: Standing) -> String {
@@ -179,19 +195,16 @@ public struct TodayScreen: View {
     /// when they will be told. Both are the whole product, so the card says
     /// them rather than making the form the only place they appear.
     private func terms(of activity: Activity, standing: Standing) -> String {
-        var parts: [String] = []
-
+        let apps: String
         switch activity.shieldedApps.count {
-        case 0: parts.append("nothing goes away")
-        case 1: parts.append(standing.isRunning ? "1 app is away" : "1 app goes away")
-        case let n: parts.append(standing.isRunning ? "\(n) apps are away" : "\(n) apps go away")
+        case 0: apps = "Nothing is put away"
+        case 1: apps = standing.isRunning ? "1 app is away" : "1 app goes away"
+        case let n: apps = standing.isRunning ? "\(n) apps are away" : "\(n) apps go away"
         }
 
-        if case .coming = standing, let remindsAt = activity.remindsAt {
-            parts.append("reminded at \(remindsAt.spoken)")
-        }
-
-        return parts.joined(separator: "  ·  ")
+        // When the phone speaks is said once, on the line under this card, and
+        // not here as well. The card is about the session.
+        return "\(apps)."
     }
 
     private var emptyDay: some View {
@@ -228,11 +241,8 @@ public struct TodayScreen: View {
         let others = store.todaysActivities.filter { $0.id != store.upNext?.id }
 
         if !others.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Also today")
-                    .font(Token.sans(14, .medium))
-                    .foregroundStyle(Token.textMuted)
-                    .padding(.bottom, 6)
+            VStack(alignment: .leading, spacing: 2) {
+                sectionHeader("Also today")
 
                 ForEach(others) { activity in
                     SwipeToDelete(
@@ -270,11 +280,8 @@ public struct TodayScreen: View {
             .sorted { $0.start < $1.start }
 
         if !others.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Other days")
-                    .font(Token.sans(14, .medium))
-                    .foregroundStyle(Token.textMuted)
-                    .padding(.bottom, 6)
+            VStack(alignment: .leading, spacing: 2) {
+                sectionHeader("Other days")
 
                 ForEach(others) { activity in
                     SwipeToDelete(
@@ -299,14 +306,7 @@ public struct TodayScreen: View {
     private var yesterday: some View {
         if !store.yesterdaysSessions.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Rectangle()
-                    .fill(Token.rule)
-                    .frame(height: 1)
-                    .padding(.bottom, 6)
-
-                Text("Yesterday")
-                    .font(Token.sans(14, .medium))
-                    .foregroundStyle(Token.textMuted)
+                sectionHeader("Yesterday")
 
                 ForEach(store.yesterdaysSessions) { session in
                     HStack(spacing: 12) {
@@ -316,13 +316,15 @@ public struct TodayScreen: View {
                             .frame(width: 64, alignment: .leading)
                             .lineLimit(1)
 
-                        SessionBand(record: session, height: 16)
+                        SessionBand(record: session, height: 11)
+                            .opacity(0.72)
 
                         Text("\(session.percentage)%")
                             .font(Token.mono(13, .medium))
                             .foregroundStyle(session.held ? Token.textSecondary : Token.textMuted)
                             .frame(width: 42, alignment: .trailing)
                     }
+                    .padding(.horizontal, 12)
                 }
 
                 // Only said when there is something to explain. A clean day
@@ -331,6 +333,7 @@ public struct TodayScreen: View {
                     Text("Dark means you opened something you'd put away.")
                         .font(Token.sans(12))
                         .foregroundStyle(Token.textMuted)
+                        .padding(.horizontal, 12)
                         .padding(.top, 2)
                 }
             }
@@ -375,7 +378,7 @@ struct ActivityRow: View {
                     .foregroundStyle(standing == "now" ? Token.accent : Token.textMuted)
             }
         }
-        .padding(.vertical, 13)
+        .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
@@ -416,7 +419,7 @@ struct ScheduleRow: View {
                 .foregroundStyle(Token.textMuted)
                 .lineLimit(1)
         }
-        .padding(.vertical, 13)
+        .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(RoundedRectangle(cornerRadius: Token.radius))
